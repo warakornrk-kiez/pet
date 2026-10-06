@@ -74,6 +74,12 @@ export interface PetRegistrationFormData {
   // ลายมือชื่อ
   ownerSignatureName: string;
   officerSignatureName: string;
+
+  // สถานะการขอลบและอนุมัติลบ (Admin Approval Workflow)
+  deletionStatus?: 'active' | 'pending_deletion';
+  deletionRequestedAt?: string;
+  deletionReason?: string;
+  deletionRequestedBy?: string;
 }
 
 export const createEmptyPet = (index: number): PetDetail => ({

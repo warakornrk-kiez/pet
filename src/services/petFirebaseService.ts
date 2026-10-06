@@ -6,13 +6,25 @@ import {
   doc,
   onSnapshot,
   query,
+  updateDoc,
   Unsubscribe,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { signInAnonymously } from 'firebase/auth';
+import { db, auth } from '../firebase';
 import { PetRegistrationFormData } from '../types/form';
 
 const COLLECTION_NAME = 'pets';
-const OPERATION_TIMEOUT_MS = 10000; // 10 seconds timeout to prevent hanging
+const OPERATION_TIMEOUT_MS = 6000; // 6 seconds timeout to prevent long hanging
+
+async function ensureAuth() {
+  if (typeof window !== 'undefined' && auth && !auth.currentUser) {
+    try {
+      await signInAnonymously(auth);
+    } catch {
+      // Non-blocking if anonymous auth is not enabled in Firebase Console
+    }
+  }
+}
 
 /**
  * Format raw Firestore error into understandable Thai explanation
@@ -123,6 +135,10 @@ export function subscribeToPets(
             pets: Array.isArray(rawData.pets) ? rawData.pets : [],
             ownerSignatureName: rawData.ownerSignatureName || '',
             officerSignatureName: rawData.officerSignatureName || '',
+            deletionStatus: rawData.deletionStatus || 'active',
+            deletionRequestedAt: rawData.deletionRequestedAt || '',
+            deletionReason: rawData.deletionReason || '',
+            deletionRequestedBy: rawData.deletionRequestedBy || '',
           };
           records.push(item);
         });
@@ -159,6 +175,7 @@ export async function savePetToFirestore(data: PetRegistrationFormData): Promise
   });
 
   const savePromise = (async () => {
+    await ensureAuth();
     if (targetDocId) {
       const docRef = doc(db, COLLECTION_NAME, targetDocId);
       await setDoc(docRef, payload, { merge: true });
@@ -172,7 +189,7 @@ export async function savePetToFirestore(data: PetRegistrationFormData): Promise
 
   const timeoutPromise = new Promise<never>((_, reject) => {
     setTimeout(() => {
-      reject(new Error('หมดเวลาเชื่อมต่อกับ Firebase (Timeout 10 วินาที) โปรดตรวจว่าสร้าง Firestore Database ใน Firebase Console แล้วและตั้งค่า Rules'));
+      reject(new Error('หมดเวลาเชื่อมต่อกับ Firebase (Timeout 6 วินาที) โปรดตรวจว่าสร้าง Firestore Database ใน Firebase Console แล้วและตั้งค่า Rules'));
     }, OPERATION_TIMEOUT_MS);
   });
 
@@ -180,19 +197,71 @@ export async function savePetToFirestore(data: PetRegistrationFormData): Promise
 }
 
 /**
- * Delete a pet record from 'pets' collection by its firestoreDocId with timeout race
+ * Delete a pet record from 'pets' collection by its firestoreDocId with timeout race (Admin Permanent Delete)
  */
 export async function deletePetFromFirestore(docId: string): Promise<void> {
   const deletePromise = (async () => {
+    await ensureAuth();
     const docRef = doc(db, COLLECTION_NAME, docId);
     await deleteDoc(docRef);
   })();
 
   const timeoutPromise = new Promise<never>((_, reject) => {
     setTimeout(() => {
-      reject(new Error('หมดเวลาเชื่อมต่อกับ Firebase ในการลบ (Timeout 10 วินาที)'));
+      reject(new Error('หมดเวลาเชื่อมต่อกับ Firebase ในการลบ (Timeout 6 วินาที)'));
     }, OPERATION_TIMEOUT_MS);
   });
 
   await Promise.race([deletePromise, timeoutPromise]);
+}
+
+/**
+ * Request deletion of a pet record (marks as pending_deletion for admin approval)
+ */
+export async function requestDeletePetRecord(
+  docId: string,
+  reason: string = 'ผู้ใช้ส่งคำขอลบข้อมูล'
+): Promise<void> {
+  const requestPromise = (async () => {
+    await ensureAuth();
+    const docRef = doc(db, COLLECTION_NAME, docId);
+    await updateDoc(docRef, {
+      deletionStatus: 'pending_deletion',
+      deletionRequestedAt: new Date().toISOString(),
+      deletionReason: reason,
+      updatedAt: new Date().toISOString(),
+    });
+  })();
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => {
+      reject(new Error('หมดเวลาเชื่อมต่อกับ Firebase (Timeout 6 วินาที)'));
+    }, OPERATION_TIMEOUT_MS);
+  });
+
+  await Promise.race([requestPromise, timeoutPromise]);
+}
+
+/**
+ * Cancel deletion request (restore record back to active)
+ */
+export async function cancelDeleteRequest(docId: string): Promise<void> {
+  const cancelPromise = (async () => {
+    await ensureAuth();
+    const docRef = doc(db, COLLECTION_NAME, docId);
+    await updateDoc(docRef, {
+      deletionStatus: 'active',
+      deletionRequestedAt: '',
+      deletionReason: '',
+      updatedAt: new Date().toISOString(),
+    });
+  })();
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => {
+      reject(new Error('หมดเวลาเชื่อมต่อกับ Firebase (Timeout 6 วินาที)'));
+    }, OPERATION_TIMEOUT_MS);
+  });
+
+  await Promise.race([cancelPromise, timeoutPromise]);
 }

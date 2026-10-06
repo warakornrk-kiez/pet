@@ -103,6 +103,14 @@ service cloud.firestore {
             <pre className="bg-slate-900 text-slate-100 p-2.5 rounded-lg font-mono text-[11px] overflow-x-auto">
               {rulesCode}
             </pre>
+            <a
+              href="https://console.firebase.google.com/project/pet2regis/firestore/rules"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2.5 inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 font-semibold"
+            >
+              เปิดหน้าแท็บ Rules ใน Firebase Console โดยตรง <ExternalLink className="w-3.5 h-3.5" />
+            </a>
           </div>
         </div>
 

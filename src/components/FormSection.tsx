@@ -837,7 +837,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
           const petNumber = index + 1;
           return (
             <div
-              key={pet.id}
+              key={pet.id ? `form-pet-${pet.id}-${index}` : `form-pet-${index}`}
               className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs relative transition-all hover:border-slate-300"
             >
               {/* Pet Card Header */}

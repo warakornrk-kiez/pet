@@ -26,10 +26,17 @@
 @media print {
   @page {
     size: A4 portrait;
-    margin: 8mm 12mm 8mm 12mm;
+    margin: 0;
   }
 
-  body {
+  *, *:before, *:after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
     background-color: white !important;
     color: black !important;
     font-size: 13pt;
@@ -43,11 +50,15 @@
 
   .print-page {
     box-shadow: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 100% !important;
+    border: none !important;
+    border-width: 0 !important;
+    outline: none !important;
+    border-radius: 0 !important;
+    margin: 0 auto !important;
+    padding: 12mm 16mm 10mm 16mm !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
     max-width: 100% !important;
-    min-height: auto !important;
     page-break-after: always;
     break-after: page;
   }

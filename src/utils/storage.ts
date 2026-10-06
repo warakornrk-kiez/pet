@@ -6,15 +6,26 @@ export function loadSavedRegistrations(): PetRegistrationFormData[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      // Seed with sample data on first visit
-      const initial = [sampleFormData];
+      const initial = [{ ...sampleFormData, id: `reg-sample-${Date.now()}` }];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       return initial;
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const seenIds = new Set<string>();
+      return parsed.map((item, idx) => {
+        let itemId = item.id || `reg-${Date.now()}-${idx}`;
+        if (seenIds.has(itemId)) {
+          itemId = `${itemId}-copy-${idx}`;
+        }
+        seenIds.add(itemId);
+        return { ...item, id: itemId };
+      });
+    }
+    return [];
   } catch (err) {
     console.error('Failed to load registrations from localStorage', err);
-    return [sampleFormData];
+    return [];
   }
 }
 

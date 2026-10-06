@@ -13,7 +13,8 @@ import {
   FileSpreadsheet,
   Plus,
   Trash2,
-  Check
+  Check,
+  PenTool
 } from 'lucide-react';
 
 interface OfficialDocumentViewProps {
@@ -36,6 +37,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   const [selectedPetIndex, setSelectedPetIndex] = useState<number>(0);
   const [numeralType, setNumeralType] = useState<'arabic' | 'thai'>('arabic');
   const [inkColor, setInkColor] = useState<'blue' | 'black'>('blue');
+  const [signatureMode, setSignatureMode] = useState<'blank' | 'filled'>('blank');
   const [zoomLevel, setZoomLevel] = useState<number>(100);
 
   // Convert numbers based on selected display preference
@@ -113,7 +115,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
     return (
       <div
-        key={pet.id || `pet-${displayIndex}`}
+        key={pet.id ? `doc-pet-${pet.id}-${displayIndex}` : `doc-pet-${displayIndex}`}
         className={`border-t border-slate-300 first:border-t-0 first:mt-1 first:pt-0 leading-relaxed ${
           compact ? 'mt-2 pt-1 text-[12.5px]' : 'mt-3.5 pt-2 text-[13.5px]'
         }`}
@@ -214,6 +216,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
   // Signature Block
   const renderSignatureBlock = () => {
+    const ownerFullName = `${formData.owner.prefix}${formData.owner.firstName} ${formData.owner.lastName}`.trim();
     return (
       <div className="pt-4 flex justify-between items-start text-[14px] mt-6">
         <div className="w-1/3 text-xs text-slate-400 select-none">
@@ -225,13 +228,17 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
           <div className="w-72 text-center">
             <div className="flex items-baseline justify-center">
               <span>ลงชื่อ</span>
-              <span className="w-44 border-b border-dotted border-slate-700 mx-1.5 text-center font-medium">
-                {renderFilledLine(formData.ownerSignatureName || `${formData.owner.prefix}${formData.owner.firstName} ${formData.owner.lastName}`, '................................................', 'w-full')}
+              <span className="w-44 border-b border-dotted border-slate-700 mx-1.5 text-center font-medium inline-block min-h-[1.5em]">
+                {signatureMode === 'blank' ? (
+                  <span className="inline-block w-full text-transparent select-none">&nbsp;</span>
+                ) : (
+                  renderFilledLine(formData.ownerSignatureName || ownerFullName, '................................................', 'w-full')
+                )}
               </span>
               <span>เจ้าของสัตว์</span>
             </div>
             <div className="mt-1 text-slate-800 text-xs">
-              ( <span className={inkClass}>{formData.owner.prefix}{formData.owner.firstName} {formData.owner.lastName}</span> )
+              ( <span className={inkClass}>{ownerFullName || '..................................................'}</span> )
             </div>
           </div>
 
@@ -239,8 +246,12 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
           <div className="w-72 text-center">
             <div className="flex items-baseline justify-center">
               <span>ลงชื่อ</span>
-              <span className="w-44 border-b border-dotted border-slate-700 mx-1.5 text-center font-medium">
-                {renderFilledLine(formData.officerSignatureName, '................................................', 'w-full')}
+              <span className="w-44 border-b border-dotted border-slate-700 mx-1.5 text-center font-medium inline-block min-h-[1.5em]">
+                {signatureMode === 'blank' ? (
+                  <span className="inline-block w-full text-transparent select-none">&nbsp;</span>
+                ) : (
+                  renderFilledLine(formData.officerSignatureName, '................................................', 'w-full')
+                )}
               </span>
               <span>เจ้าหน้าที่ขึ้นทะเบียน</span>
             </div>
@@ -693,6 +704,38 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
               </button>
             </div>
           </div>
+
+          <span className="text-slate-300">|</span>
+
+          {/* Signature Mode Toggle (ตรงเซ็นชื่อด้านล่าง) */}
+          <div className="flex items-center gap-1.5 text-xs text-slate-600 flex-wrap">
+            <PenTool className="w-3.5 h-3.5 text-slate-500 ml-1" />
+            <span className="text-slate-700 font-medium">ช่องเซ็นชื่อด้านล่าง:</span>
+            <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+              <button
+                onClick={() => setSignatureMode('blank')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  signatureMode === 'blank'
+                    ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 font-medium'
+                }`}
+                title="เว้นช่องว่างจุดไข่ปลาไว้สำหรับลงลายมือชื่อจริงด้วยปากกา (แบบราชการ)"
+              >
+                ✍️ เว้นช่องให้เซ็นสด
+              </button>
+              <button
+                onClick={() => setSignatureMode('filled')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  signatureMode === 'filled'
+                    ? 'bg-blue-600 text-white font-bold shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 font-medium'
+                }`}
+                title="พิมพ์ชื่อผู้ยื่นลงบนช่องเซ็นชื่อ"
+              >
+                ⌨️ พิมพ์ชื่อในช่อง
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* ROW 5: Zoom & Action Buttons */}
@@ -772,7 +815,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
             return (
               <div
                 key={`print-page-${pageInfo.pageNumber}`}
-                className="print-page w-[210mm] min-h-[297mm] bg-white text-black p-[18mm_18mm_16mm_18mm] shadow-xl border border-slate-200 rounded-sm relative font-sarabun text-[14px] leading-relaxed selection:bg-blue-100"
+                className="print-page w-[210mm] min-h-[297mm] bg-white text-black p-[18mm_18mm_16mm_18mm] shadow-xl border border-slate-200 rounded-sm relative font-sarabun text-[14px] leading-relaxed selection:bg-blue-100 print:border-none print:shadow-none print:rounded-none print:m-0 print:p-[12mm_16mm_10mm_16mm]"
               >
                 {/* Page Number Centered at Top */}
                 <div className="text-center font-sarabun text-sm mb-1 text-slate-700 font-semibold select-none">

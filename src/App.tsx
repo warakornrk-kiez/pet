@@ -14,6 +14,8 @@ import {
   subscribeToPets,
   savePetToFirestore,
   deletePetFromFirestore,
+  requestDeletePetRecord,
+  cancelDeleteRequest,
   formatFirestoreError,
 } from './services/petFirebaseService';
 import { loadSavedRegistrations, saveRegistration, deleteRegistration } from './utils/storage';
@@ -77,7 +79,18 @@ export default function App() {
       // 1. Save backup locally first so data is NEVER lost
       saveRegistration(formData);
 
-      // 2. Save to Firebase with 10s timeout protection
+      // Immediately show saved record in records state so user sees it in Dashboard
+      setRecords((prev) => {
+        const idx = prev.findIndex(r => (r.firestoreDocId && r.firestoreDocId === formData.firestoreDocId) || r.id === formData.id);
+        if (idx >= 0) {
+          const cp = [...prev];
+          cp[idx] = { ...formData };
+          return cp;
+        }
+        return [{ ...formData }, ...prev];
+      });
+
+      // 2. Save to Firebase with timeout protection
       const docId = await savePetToFirestore(formData);
       setFormData((prev) => ({
         ...prev,
@@ -85,7 +98,7 @@ export default function App() {
         id: prev.id || docId,
       }));
 
-      // Update state immediately
+      // Update state with confirmed firestoreDocId
       setRecords((prev) => {
         const idx = prev.findIndex(r => (r.firestoreDocId && r.firestoreDocId === docId) || r.id === formData.id);
         if (idx >= 0) {
@@ -109,11 +122,11 @@ export default function App() {
       setLastFirebaseError(formatted);
       setIsFirebaseConnected(false);
       setSaveToast({
-        message: formatted,
+        message: 'บันทึกในเครื่องแล้ว! (ยังไม่ขึ้น Firebase เนื่องจาก: ' + formatted + ')',
         type: 'error',
       });
       setIsGuideModalOpen(true);
-      setTimeout(() => setSaveToast(null), 6000);
+      setTimeout(() => setSaveToast(null), 7000);
     } finally {
       setIsSaving(false);
     }
@@ -185,25 +198,77 @@ export default function App() {
     }, 400);
   };
 
-  const handleDeleteRecord = async (id: string, firestoreDocId?: string) => {
+  // 1. User requests deletion (Marks record as pending_deletion for admin approval)
+  const handleRequestDeleteRecord = async (id: string, firestoreDocId?: string, reason?: string) => {
+    try {
+      const updatedReason = reason || 'ผู้ใช้ส่งคำขอให้ลบข้อมูลนี้';
+      const now = new Date().toISOString();
+
+      setRecords((prev) =>
+        prev.map((r) => {
+          if (r.id === id || (firestoreDocId && r.firestoreDocId === firestoreDocId)) {
+            const updated: PetRegistrationFormData = {
+              ...r,
+              deletionStatus: 'pending_deletion',
+              deletionRequestedAt: now,
+              deletionReason: updatedReason,
+              updatedAt: now,
+            };
+            saveRegistration(updated);
+            return updated;
+          }
+          return r;
+        })
+      );
+
+      if (formData.id === id || (firestoreDocId && formData.firestoreDocId === firestoreDocId)) {
+        setFormData((prev) => ({
+          ...prev,
+          deletionStatus: 'pending_deletion',
+          deletionRequestedAt: now,
+          deletionReason: updatedReason,
+        }));
+      }
+
+      if (firestoreDocId) {
+        await requestDeletePetRecord(firestoreDocId, updatedReason).catch((err) => {
+          console.warn('Firebase sync request delete error:', err);
+        });
+      }
+
+      setSaveToast({
+        message: 'ส่งคำขออนุมัติลบข้อมูลเรียบร้อยแล้ว (รอผู้ดูแลระบบ Admin ตรวจสอบและอนุมัติ)',
+        type: 'success',
+      });
+      setTimeout(() => setSaveToast(null), 3500);
+    } catch (err: any) {
+      console.error('Request delete error:', err);
+    }
+  };
+
+  // 2. Admin approves permanent deletion
+  const handleApproveDeleteRecord = async (id: string, firestoreDocId?: string) => {
     try {
       const targetDocId = firestoreDocId || id;
-      // Optimistically remove from state immediately
       setRecords((prev) => prev.filter((r) => (firestoreDocId ? r.firestoreDocId !== firestoreDocId : true) && r.id !== id));
       deleteRegistration(id);
       if (firestoreDocId) deleteRegistration(firestoreDocId);
-
-      await deletePetFromFirestore(targetDocId);
 
       if (formData.firestoreDocId === targetDocId || formData.id === id) {
         setFormData(getInitialFormData());
       }
 
+      if (firestoreDocId) {
+        await deletePetFromFirestore(targetDocId).catch((err) => {
+          console.warn('Firebase permanent delete notice:', err);
+        });
+      }
+
       setSaveToast({
-        message: 'ล้างข้อมูลออกจากระบบ (Firebase) สำเร็จ',
+        message: 'ผู้ดูแลระบบ (Admin) อนุมัติลบข้อมูลออกจากระบบถาวรเรียบร้อยแล้ว',
         type: 'success',
       });
-      setTimeout(() => setSaveToast(null), 2500);
+      setTimeout(() => setSaveToast(null), 3000);
     } catch (err: any) {
       console.error('Delete from Firebase error:', err);
       setSaveToast({
@@ -213,6 +278,54 @@ export default function App() {
       setTimeout(() => setSaveToast(null), 4000);
     }
   };
+
+  // 3. Admin or User cancels deletion request (Restores back to active)
+  const handleCancelDeleteRecord = async (id: string, firestoreDocId?: string) => {
+    try {
+      const now = new Date().toISOString();
+      setRecords((prev) =>
+        prev.map((r) => {
+          if (r.id === id || (firestoreDocId && r.firestoreDocId === firestoreDocId)) {
+            const updated: PetRegistrationFormData = {
+              ...r,
+              deletionStatus: 'active',
+              deletionRequestedAt: '',
+              deletionReason: '',
+              updatedAt: now,
+            };
+            saveRegistration(updated);
+            return updated;
+          }
+          return r;
+        })
+      );
+
+      if (formData.id === id || (firestoreDocId && formData.firestoreDocId === firestoreDocId)) {
+        setFormData((prev) => ({
+          ...prev,
+          deletionStatus: 'active',
+          deletionRequestedAt: '',
+          deletionReason: '',
+        }));
+      }
+
+      if (firestoreDocId) {
+        await cancelDeleteRequest(firestoreDocId).catch((err) => {
+          console.warn('Firebase cancel delete notice:', err);
+        });
+      }
+
+      setSaveToast({
+        message: 'ยกเลิกคำขอลบ คืนสถานะรายการเป็นปกติเรียบร้อยแล้ว',
+        type: 'success',
+      });
+      setTimeout(() => setSaveToast(null), 2500);
+    } catch (err: any) {
+      console.error('Cancel delete error:', err);
+    }
+  };
+
+  const handleDeleteRecord = handleApproveDeleteRecord;
 
   const handlePrint = () => {
     if (activeTab !== 'document') {
@@ -299,6 +412,28 @@ export default function App() {
         onOpenFirebaseGuide={() => setIsGuideModalOpen(true)}
       />
 
+      {/* Firebase Status Banner when rules need setup */}
+      {!isFirebaseConnected && (
+        <div className="no-print bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 transition-all">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
+              <span>
+                <strong>แจ้งเตือน Firebase (pet2regis):</strong> ระบบบันทึกข้อมูลในเครื่องแล้ว หากต้องการให้ข้อมูลซิงค์เรียลไทม์ตรงกันทุกเครื่อง โปรดเปิด Rules ใน Firebase Console
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setIsGuideModalOpen(true)}
+                className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg text-xs shadow-xs transition cursor-pointer"
+              >
+                ดูวิธีแก้ & คัดลอก Rules
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {activeTab === 'form' && (
@@ -329,6 +464,9 @@ export default function App() {
             records={records}
             activeId={formData.firestoreDocId || formData.id}
             onSelectRecord={handleSelectRecord}
+            onRequestDeleteRecord={handleRequestDeleteRecord}
+            onApproveDeleteRecord={handleApproveDeleteRecord}
+            onCancelDeleteRecord={handleCancelDeleteRecord}
             onDeleteRecord={handleDeleteRecord}
             onRefreshRecords={() => {}}
             onPrintRecord={handlePrintRecord}
