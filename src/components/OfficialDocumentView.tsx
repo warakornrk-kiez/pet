@@ -1,21 +1,42 @@
 import React, { useState } from 'react';
 import { PetRegistrationFormData, PetDetail } from '../types/form';
 import { toThaiNumber } from '../utils/thaiFormatter';
-import { Printer, ZoomIn, ZoomOut, RotateCcw, Palette, Layers, Minimize2, FileCheck2 } from 'lucide-react';
+import { exportRegistrationsToExcel, exportRegistrationsToCSV } from '../utils/exportUtils';
+import {
+  Printer,
+  ZoomIn,
+  ZoomOut,
+  Palette,
+  FileText,
+  Layers,
+  Save,
+  FileSpreadsheet,
+  Plus,
+  Trash2,
+  Check
+} from 'lucide-react';
 
 interface OfficialDocumentViewProps {
   formData: PetRegistrationFormData;
   onEditPet?: (petIndex: number) => void;
+  onSave?: () => void;
+  isSaving?: boolean;
+  onAddPet?: () => void;
+  onRemovePet?: () => void;
 }
 
 export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   formData,
+  onSave,
+  isSaving = false,
+  onAddPet,
+  onRemovePet,
 }) => {
-  const [numeralType, setNumeralType] = useState<'arabic' | 'thai'>('thai');
+  const [layoutMode, setLayoutMode] = useState<'singlePage' | 'allPets' | 'official2Page'>('singlePage');
+  const [selectedPetIndex, setSelectedPetIndex] = useState<number>(0);
+  const [numeralType, setNumeralType] = useState<'arabic' | 'thai'>('arabic');
   const [inkColor, setInkColor] = useState<'blue' | 'black'>('blue');
   const [zoomLevel, setZoomLevel] = useState<number>(100);
-  const [layoutMode, setLayoutMode] = useState<'autoPaginated' | 'fitOnePage' | 'official2Page'>('autoPaginated');
-  const [isCompact, setIsCompact] = useState<boolean>(false);
 
   // Convert numbers based on selected display preference
   const formatNum = (val: string | number | undefined | null): string => {
@@ -27,7 +48,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
   // 13-digit ID box renderer
   const renderIdBoxes = (citizenId: string) => {
-    const raw = citizenId.replace(/[^0-9]/g, '');
+    const raw = citizenId ? citizenId.replace(/[^0-9]/g, '') : '';
     const padded = raw.padEnd(13, ' ').split('').slice(0, 13);
     const groupIndices = [1, 5, 10, 12];
 
@@ -94,7 +115,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
       <div
         key={pet.id || `pet-${displayIndex}`}
         className={`border-t border-slate-300 first:border-t-0 first:mt-1 first:pt-0 leading-relaxed ${
-          compact ? 'mt-2 pt-1 text-[12px]' : 'mt-3.5 pt-2 text-[13.5px]'
+          compact ? 'mt-2 pt-1 text-[12.5px]' : 'mt-3.5 pt-2 text-[13.5px]'
         }`}
       >
         {/* Line 1: Pet Index, Species, Name, Breed */}
@@ -192,14 +213,14 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   };
 
   // Signature Block
-  const renderSignatureBlock = (compact = false) => {
+  const renderSignatureBlock = () => {
     return (
-      <div className={`pt-4 flex justify-between items-start text-[14px] ${compact ? 'mt-4' : 'mt-7'}`}>
+      <div className="pt-4 flex justify-between items-start text-[14px] mt-6">
         <div className="w-1/3 text-xs text-slate-400 select-none">
           * รับรองข้อมูลว่าเป็นความจริงทุกประการ
         </div>
 
-        <div className={`w-2/3 flex flex-col items-end ${compact ? 'space-y-4' : 'space-y-6'}`}>
+        <div className="w-2/3 flex flex-col items-end space-y-6">
           {/* Owner Sign */}
           <div className="w-72 text-center">
             <div className="flex items-baseline justify-center">
@@ -233,7 +254,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   };
 
   // Header of document (Section 1 and Section 2)
-  const renderHeaderAndOwnerSection = (compact = false) => {
+  const renderHeaderAndOwnerSection = () => {
     return (
       <>
         {/* Document Header */}
@@ -268,7 +289,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
         </div>
 
         {/* ๑. ประวัติเจ้าของ */}
-        <div className={compact ? 'mt-1' : 'mt-2'}>
+        <div className="mt-2">
           <div className="font-bold text-[15.5px] text-slate-900 mb-1">
             {formatNum('1')}. ประวัติเจ้าของ
           </div>
@@ -320,7 +341,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
         </div>
 
         {/* ๒. ข้อมูลด้านสัตว์เลี้ยง */}
-        <div className={compact ? 'mt-2' : 'mt-3'}>
+        <div className="mt-3">
           <div className="font-bold text-[15.5px] text-slate-900 mb-0.5">
             {formatNum('2')}. ข้อมูลด้านสัตว์เลี้ยง
           </div>
@@ -396,41 +417,71 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
     window.print();
   };
 
-  // Determine pages and pet distribution
   const petsList = formData.pets || [];
   const totalPets = petsList.length;
 
-  // Render logic based on layoutMode
-  // 1. fitOnePage: Put all pets (1, 2, 3, 4...) on 1 page with compact styling and signature block
-  // 2. autoPaginated:
-  //    If <= 2 pets: Page 1 holds Pet 1 & Pet 2 + Signatures
-  //    If >= 3 pets: Page 1 holds Pet 1 & Pet 2. Page 2 holds Pet 3, 4, 5... of all entered pets + Signatures
-  // 3. official2Page:
-  //    Page 1: Pet 1 & 2
-  //    Page 2: Pet 3, 4, 5 (filled with blank slots if fewer) + Signatures
+  // Handle export actions
+  const handleExportExcel = () => {
+    const ownerName = `${formData.owner.prefix}${formData.owner.firstName} ${formData.owner.lastName}`.trim() || 'คำขอ';
+    exportRegistrationsToExcel([formData], `แบบคำขอ_${ownerName}.xlsx`);
+  };
+
+  const handleExportCSV = () => {
+    const ownerName = `${formData.owner.prefix}${formData.owner.firstName} ${formData.owner.lastName}`.trim() || 'คำขอ';
+    exportRegistrationsToCSV([formData], `แบบคำขอ_${ownerName}.csv`);
+  };
+
+  // Build Pages depending on layoutMode
   let pages: Array<{
     pageNumber: number;
     isFirstPage: boolean;
     isLastPage: boolean;
     pets: PetDetail[];
     startIndex: number;
-    useCompact: boolean;
   }> = [];
 
-  if (layoutMode === 'fitOnePage') {
+  if (layoutMode === 'singlePage') {
+    // Mode 1: Single Page for selected pet
+    const activePet = petsList[selectedPetIndex] || petsList[0];
     pages = [
       {
         pageNumber: 1,
         isFirstPage: true,
         isLastPage: true,
-        pets: petsList,
-        startIndex: 1,
-        useCompact: true,
+        pets: activePet ? [activePet] : [],
+        startIndex: selectedPetIndex + 1,
       },
     ];
-  } else if (layoutMode === 'official2Page') {
+  } else if (layoutMode === 'allPets') {
+    // Mode 2: Multi-page including all pets (2 per page on page 1, 3 on subsequent)
     const page1Pets = petsList.slice(0, 2);
-    // Fill page 2 with actual pets 3, 4, 5 or blank slots
+    const remainingPets = petsList.slice(2);
+
+    pages.push({
+      pageNumber: 1,
+      isFirstPage: true,
+      isLastPage: remainingPets.length === 0,
+      pets: page1Pets,
+      startIndex: 1,
+    });
+
+    if (remainingPets.length > 0) {
+      // Chunk remaining pets into 3 per page
+      for (let i = 0; i < remainingPets.length; i += 3) {
+        const chunk = remainingPets.slice(i, i + 3);
+        const isLast = i + 3 >= remainingPets.length;
+        pages.push({
+          pageNumber: pages.length + 1,
+          isFirstPage: false,
+          isLastPage: isLast,
+          pets: chunk,
+          startIndex: 3 + i,
+        });
+      }
+    }
+  } else {
+    // Mode 3: official2Page (exact classic 2-page template)
+    const page1Pets = petsList.slice(0, 2);
     const page2Pets: PetDetail[] = [];
     for (let i = 2; i < 5; i++) {
       if (petsList[i]) {
@@ -471,7 +522,6 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
         isLastPage: false,
         pets: page1Pets,
         startIndex: 1,
-        useCompact: isCompact,
       },
       {
         pageNumber: 2,
@@ -479,183 +529,236 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
         isLastPage: true,
         pets: page2Pets,
         startIndex: 3,
-        useCompact: isCompact,
       },
     ];
-  } else {
-    // autoPaginated (smart multi-page / single-page)
-    if (totalPets <= 2) {
-      // 1 or 2 pets fits cleanly on page 1 with signatures!
-      pages = [
-        {
-          pageNumber: 1,
-          isFirstPage: true,
-          isLastPage: true,
-          pets: petsList,
-          startIndex: 1,
-          useCompact: isCompact || totalPets === 2,
-        },
-      ];
-    } else {
-      // 3 or more pets: Page 1 holds Pet 1 and 2, Page 2 holds Pet 3, 4, 5...
-      const page1Pets = petsList.slice(0, 2);
-      const remainingPets = petsList.slice(2);
-
-      // Split remaining pets into chunks of up to 3 per page
-      const chunks: PetDetail[][] = [];
-      for (let i = 0; i < remainingPets.length; i += 3) {
-        chunks.push(remainingPets.slice(i, i + 3));
-      }
-
-      pages.push({
-        pageNumber: 1,
-        isFirstPage: true,
-        isLastPage: false,
-        pets: page1Pets,
-        startIndex: 1,
-        useCompact: isCompact,
-      });
-
-      chunks.forEach((chunk, chunkIdx) => {
-        pages.push({
-          pageNumber: 2 + chunkIdx,
-          isFirstPage: false,
-          isLastPage: chunkIdx === chunks.length - 1,
-          pets: chunk,
-          startIndex: 3 + chunkIdx * 3,
-          useCompact: isCompact || chunk.length >= 3,
-        });
-      });
-    }
   }
 
   return (
     <div className="w-full">
-      {/* Control Toolbar (Hidden when printing) */}
-      <div className="no-print bg-white border border-slate-200 rounded-xl p-3.5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      {/* Control Toolbar Exactly matching user's reference image */}
+      <div className="no-print bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs mb-6 space-y-3.5">
+        
+        {/* ROW 1: รูปแบบการจัดหน้า */}
         <div className="flex flex-wrap items-center gap-3">
-          {/* Layout Mode selector */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-medium text-slate-700">
-            <span className="px-2 text-slate-500">รูปแบบการจัดหน้า:</span>
+          <span className="text-xs font-bold text-slate-800">รูปแบบการจัดหน้า:</span>
+          <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl text-xs gap-1">
             <button
-              onClick={() => setLayoutMode('autoPaginated')}
-              className={`px-3 py-1.5 rounded-md transition flex items-center gap-1.5 ${
-                layoutMode === 'autoPaginated'
-                  ? 'bg-white shadow text-emerald-700 font-bold'
-                  : 'hover:bg-slate-200 text-slate-600'
+              onClick={() => setLayoutMode('singlePage')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                layoutMode === 'singlePage'
+                  ? 'bg-white shadow-xs text-blue-700 font-semibold'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5 text-blue-600" />
+              <span>พอดี ๑ หน้า A4 (สัตว์ตัวที่ ๑ + ลายเซ็น)</span>
+            </button>
+
+            <button
+              onClick={() => setLayoutMode('allPets')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                layoutMode === 'allPets'
+                  ? 'bg-white shadow-xs text-emerald-700 font-semibold'
+                  : 'text-slate-600 hover:text-emerald-700'
               }`}
             >
               <Layers className="w-3.5 h-3.5 text-emerald-600" />
-              จัดอัตโนมัติตามข้อมูลจริง ({totalPets} ตัว / {pages.length} หน้า)
+              <span>พิมพ์สัตว์ทุกตัว ({totalPets} ตัว)</span>
             </button>
-            <button
-              onClick={() => setLayoutMode('fitOnePage')}
-              className={`px-3 py-1.5 rounded-md transition flex items-center gap-1.5 ${
-                layoutMode === 'fitOnePage'
-                  ? 'bg-white shadow text-emerald-700 font-bold'
-                  : 'hover:bg-slate-200 text-slate-600'
-              }`}
-            >
-              <Minimize2 className="w-3.5 h-3.5 text-blue-600" />
-              พอดี ๑ หน้า A4 (รวมทุกตัว)
-            </button>
+
             <button
               onClick={() => setLayoutMode('official2Page')}
-              className={`px-3 py-1.5 rounded-md transition flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                 layoutMode === 'official2Page'
-                  ? 'bg-white shadow text-emerald-700 font-bold'
-                  : 'hover:bg-slate-200 text-slate-600'
+                  ? 'bg-white shadow-xs text-purple-700 font-semibold'
+                  : 'text-slate-600 hover:text-purple-700'
               }`}
             >
-              <FileCheck2 className="w-3.5 h-3.5 text-purple-600" />
-              แบบฟอร์มเดิม ๒ หน้า
+              <span>แบบเดิม ๒ หน้า</span>
             </button>
           </div>
+        </div>
 
-          {/* Density toggle */}
-          <button
-            onClick={() => setIsCompact(!isCompact)}
-            className={`px-2.5 py-1.5 border rounded-lg text-xs font-medium transition ${
-              isCompact
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-bold'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            {isCompact ? 'ระยะบรรทัด: กะทัดรัด ✓' : 'ระยะบรรทัด: มาตรฐาน'}
-          </button>
+        {/* ROW 2: สัตว์เลี้ยงในคำขอ & ปุ่มเพิ่ม/ลดสัตว์ */}
+        <div className="flex items-center gap-3 text-xs">
+          <span className="text-slate-700 font-medium">
+            สัตว์เลี้ยงในคำขอ: <strong className="text-slate-900 font-bold">{totalPets} ตัว</strong>
+          </span>
 
-          {/* Thai / Arabic numbers toggle */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-medium text-slate-700">
-            <span className="px-2 text-slate-500">เลขแสดงผล:</span>
+          {onAddPet && (
+            <button
+              onClick={onAddPet}
+              className="flex items-center gap-1 px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold transition active:scale-95 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>เพิ่มสัตว์</span>
+            </button>
+          )}
+
+          {onRemovePet && totalPets > 1 && (
+            <button
+              onClick={onRemovePet}
+              className="flex items-center gap-1 px-2.5 py-1 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg font-medium transition active:scale-95 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-slate-500" />
+              <span>ลดสัตว์</span>
+            </button>
+          )}
+        </div>
+
+        {/* ROW 3: เลือกพิมพ์สัตว์ตัวที่ (แถบสีฟ้าอ่อนเมื่ออยู่ในโหมดหน้าเดียว) */}
+        {layoutMode === 'singlePage' && (
+          <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-bold text-blue-950">เลือกพิมพ์สัตว์ตัวที่:</span>
+              <div className="inline-flex items-center gap-1.5 flex-wrap">
+                {petsList.map((pet, idx) => {
+                  const isSelected = selectedPetIndex === idx;
+                  const label = `ตัวที่ ${idx + 1}: ${pet.species || 'สัตว์'}${pet.name ? ` (${pet.name})` : ''}`;
+                  return (
+                    <button
+                      key={pet.id || idx}
+                      onClick={() => setSelectedPetIndex(idx)}
+                      className={`px-3 py-1 rounded-lg text-xs transition cursor-pointer ${
+                        isSelected
+                          ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                          : 'bg-white text-slate-700 border border-slate-200 hover:bg-blue-50 font-medium'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <span className="text-xs text-blue-700 font-medium">
+              (พิมพ์ ๑ แผ่น A4 ตกตัวละ ๑ ใบพอดี พร้อมลายเซ็น)
+            </span>
+          </div>
+        )}
+
+        {/* ROW 4: ตัวเลข & สีหมึก */}
+        <div className="flex items-center gap-3 pt-1 border-t border-slate-100 flex-wrap">
+          {/* Segmented control for numbers */}
+          <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl text-xs">
             <button
               onClick={() => setNumeralType('arabic')}
-              className={`px-2.5 py-1 rounded transition ${numeralType === 'arabic' ? 'bg-white shadow text-indigo-700 font-bold' : 'hover:bg-slate-200'}`}
+              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
+                numeralType === 'arabic'
+                  ? 'bg-white shadow-xs font-bold text-slate-900'
+                  : 'text-slate-600 hover:text-slate-900 font-medium'
+              }`}
             >
               เลขอารบิก (1, 2)
             </button>
             <button
               onClick={() => setNumeralType('thai')}
-              className={`px-2.5 py-1 rounded transition ${numeralType === 'thai' ? 'bg-white shadow text-indigo-700 font-bold' : 'hover:bg-slate-200'}`}
+              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
+                numeralType === 'thai'
+                  ? 'bg-white shadow-xs font-bold text-slate-900'
+                  : 'text-slate-600 hover:text-slate-900 font-medium'
+              }`}
             >
               เลขไทย (๑, ๒)
             </button>
           </div>
 
-          {/* Ink color toggle */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-medium text-slate-700">
-            <Palette className="w-3.5 h-3.5 text-slate-500 ml-1.5" />
-            <span className="px-1 text-slate-500">สีหมึก:</span>
-            <button
-              onClick={() => setInkColor('blue')}
-              className={`px-2.5 py-1 rounded flex items-center gap-1 transition ${inkColor === 'blue' ? 'bg-blue-600 text-white font-medium shadow-sm' : 'hover:bg-slate-200 text-slate-700'}`}
-            >
-              <span className="w-2 h-2 rounded-full bg-blue-300"></span>
-              น้ำเงิน
-            </button>
-            <button
-              onClick={() => setInkColor('black')}
-              className={`px-2.5 py-1 rounded flex items-center gap-1 transition ${inkColor === 'black' ? 'bg-slate-800 text-white font-medium shadow-sm' : 'hover:bg-slate-200 text-slate-700'}`}
-            >
-              <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-              ดำ
-            </button>
+          <span className="text-slate-300">|</span>
+
+          {/* Ink color */}
+          <div className="flex items-center gap-1.5 text-xs text-slate-600">
+            <Palette className="w-3.5 h-3.5 text-slate-400 ml-1" />
+            <span className="text-slate-600 font-medium">สีหมึก:</span>
+            <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+              <button
+                onClick={() => setInkColor('blue')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  inkColor === 'blue'
+                    ? 'bg-blue-100 text-blue-800 font-semibold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                น้ำเงิน
+              </button>
+              <button
+                onClick={() => setInkColor('black')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  inkColor === 'black'
+                    ? 'bg-slate-200 text-slate-900 font-semibold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                ดำ
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Zoom & Print */}
-        <div className="flex items-center gap-2">
-          <div className="hidden sm:flex items-center bg-slate-100 rounded-lg p-1 text-xs">
+        {/* ROW 5: Zoom & Action Buttons */}
+        <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
+          {/* Zoom */}
+          <div className="flex items-center gap-1 text-xs text-slate-700 bg-slate-100 rounded-xl p-1">
             <button
               onClick={() => setZoomLevel((z) => Math.max(z - 15, 60))}
               className="p-1 hover:bg-slate-200 rounded text-slate-600 cursor-pointer"
               title="ย่อขนาด"
             >
-              <ZoomOut className="w-4 h-4" />
+              <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <span className="px-2 font-mono text-slate-700">{zoomLevel}%</span>
+            <span className="px-2 font-mono font-medium">{zoomLevel}%</span>
             <button
               onClick={() => setZoomLevel((z) => Math.min(z + 15, 140))}
               className="p-1 hover:bg-slate-200 rounded text-slate-600 cursor-pointer"
               title="ขยายขนาด"
             >
-              <ZoomIn className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setZoomLevel(100)}
-              className="p-1 hover:bg-slate-200 rounded text-slate-600 ml-1 cursor-pointer"
-              title="ขนาดมาตรฐาน 100%"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <ZoomIn className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <button
-            onClick={handlePrint}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow transition active:scale-95 cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            พิมพ์ (Print / PDF)
-          </button>
+          {/* Action Buttons: บันทึกข้อมูล, .xls, .csv, พิมพ์ */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {onSave && (
+              <button
+                onClick={onSave}
+                disabled={isSaving}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-xs font-semibold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
+              >
+                {isSaving ? (
+                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span>บันทึกข้อมูล</span>
+              </button>
+            )}
+
+            <button
+              onClick={handleExportExcel}
+              className="flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
+              title="ส่งออกเอกสารคำขอนี้เป็น Excel"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>.xls</span>
+            </button>
+
+            <button
+              onClick={handleExportCSV}
+              className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
+              title="ส่งออกเอกสารคำขอนี้เป็น CSV"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>.csv</span>
+            </button>
+
+            <button
+              onClick={handlePrint}
+              className="flex items-center gap-1.5 px-4 py-2 bg-slate-950 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>พิมพ์ (Print / PDF)</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -666,14 +769,10 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
           className="transition-transform duration-150 flex flex-col items-center gap-8"
         >
           {pages.map((pageInfo) => {
-            const pagePadding = pageInfo.useCompact
-              ? 'p-[14mm_16mm_12mm_16mm]'
-              : 'p-[18mm_18mm_16mm_18mm]';
-
             return (
               <div
                 key={`print-page-${pageInfo.pageNumber}`}
-                className={`print-page w-[210mm] min-h-[297mm] bg-white text-black shadow-xl border border-slate-200 rounded-sm relative font-sarabun text-[14px] leading-relaxed selection:bg-blue-100 ${pagePadding}`}
+                className="print-page w-[210mm] min-h-[297mm] bg-white text-black p-[18mm_18mm_16mm_18mm] shadow-xl border border-slate-200 rounded-sm relative font-sarabun text-[14px] leading-relaxed selection:bg-blue-100"
               >
                 {/* Page Number Centered at Top */}
                 <div className="text-center font-sarabun text-sm mb-1 text-slate-700 font-semibold select-none">
@@ -681,10 +780,10 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
                 </div>
 
                 {/* Page 1 Header and Owner / Address Sections */}
-                {pageInfo.isFirstPage && renderHeaderAndOwnerSection(pageInfo.useCompact)}
+                {pageInfo.isFirstPage && renderHeaderAndOwnerSection()}
 
                 {/* ๓. ข้อมูลการขึ้นทะเบียน (สำหรับเจ้าหน้าที่) */}
-                <div className={pageInfo.useCompact ? 'mt-2' : 'mt-3.5'}>
+                <div className="mt-3.5">
                   <div className="font-bold text-[15.5px] text-slate-900 mb-0.5">
                     {pageInfo.isFirstPage ? (
                       <>
@@ -697,15 +796,15 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
                     )}
                   </div>
 
-                  {/* Render all pets for this page */}
+                  {/* Render pets for this page */}
                   {pageInfo.pets.map((pet, petIdx) => {
                     const actualPetIndex = pageInfo.startIndex + petIdx;
-                    return renderPetSection(pet, actualPetIndex, pageInfo.useCompact);
+                    return renderPetSection(pet, actualPetIndex, false);
                   })}
                 </div>
 
                 {/* Render Signature Block if this is the last page */}
-                {pageInfo.isLastPage && renderSignatureBlock(pageInfo.useCompact)}
+                {pageInfo.isLastPage && renderSignatureBlock()}
               </div>
             );
           })}

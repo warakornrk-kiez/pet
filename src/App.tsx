@@ -8,6 +8,7 @@ import {
   PetRegistrationFormData,
   getInitialFormData,
   sampleFormData,
+  createEmptyPet,
 } from './types/form';
 import {
   subscribeToPets,
@@ -192,6 +193,45 @@ export default function App() {
     }
   };
 
+  const handleAddPet = () => {
+    const nextIdx = formData.pets.length + 1;
+    const newPet = createEmptyPet(nextIdx);
+    const updatedPets = [...formData.pets, newPet];
+    let dogM = formData.petCounts.dogMale;
+    let dogF = formData.petCounts.dogFemale;
+    let catM = formData.petCounts.catMale;
+    let catF = formData.petCounts.catFemale;
+    if (newPet.species === 'สุนัข') {
+      if (newPet.gender === 'ผู้') dogM++;
+      else dogF++;
+    }
+    setFormData({
+      ...formData,
+      pets: updatedPets,
+      petCounts: { dogMale: dogM, dogFemale: dogF, catMale: catM, catFemale: catF },
+    });
+  };
+
+  const handleRemovePet = () => {
+    if (formData.pets.length <= 1) return;
+    const updatedPets = formData.pets.slice(0, -1);
+    let dogM = 0, dogF = 0, catM = 0, catF = 0;
+    updatedPets.forEach((p) => {
+      if (p.species === 'สุนัข') {
+        if (p.gender === 'ผู้') dogM++;
+        else dogF++;
+      } else {
+        if (p.gender === 'ผู้') catM++;
+        else catF++;
+      }
+    });
+    setFormData({
+      ...formData,
+      pets: updatedPets,
+      petCounts: { dogMale: dogM, dogFemale: dogF, catMale: catM, catFemale: catF },
+    });
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 antialiased">
       {/* Toast Notification */}
@@ -244,6 +284,10 @@ export default function App() {
           <OfficialDocumentView
             formData={formData}
             onEditPet={() => setActiveTab('form')}
+            onSave={handleSave}
+            isSaving={isSaving}
+            onAddPet={handleAddPet}
+            onRemovePet={handleRemovePet}
           />
         )}
 
