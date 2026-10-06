@@ -14,14 +14,16 @@ import {
   subscribeToPets,
   savePetToFirestore,
   deletePetFromFirestore,
+  formatFirestoreError,
 } from './services/petFirebaseService';
-import { deleteRegistration } from './utils/storage';
+import { loadSavedRegistrations, saveRegistration, deleteRegistration } from './utils/storage';
 import { Header } from './components/Header';
 import { FormSection } from './components/FormSection';
 import { OfficialDocumentView } from './components/OfficialDocumentView';
 import { RecordsTable } from './components/RecordsTable';
 import { GuidelinesModal } from './components/GuidelinesModal';
 import { ConfirmModal } from './components/ConfirmModal';
+import { FirebaseGuideModal } from './components/FirebaseGuideModal';
 
 export default function App() {
   const [formData, setFormData] = useState<PetRegistrationFormData>(() => {
@@ -29,11 +31,16 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState<'form' | 'document' | 'records'>('form');
-  const [records, setRecords] = useState<PetRegistrationFormData[]>([]);
+  const [records, setRecords] = useState<PetRegistrationFormData[]>(() => {
+    return loadSavedRegistrations();
+  });
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(false);
+  const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isFirebaseConnected, setIsFirebaseConnected] = useState(true);
+  const [lastFirebaseError, setLastFirebaseError] = useState<string | null>(null);
   const [saveToast, setSaveToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean;
     title: string;
@@ -48,28 +55,49 @@ export default function App() {
       (livePets) => {
         setRecords(livePets);
         setIsFirebaseConnected(true);
+        setLastFirebaseError(null);
       },
       (error) => {
         console.error('Firebase real-time sync error:', error);
+        const formatted = formatFirestoreError(error);
         setIsFirebaseConnected(false);
+        setLastFirebaseError(formatted);
       }
     );
 
     return () => {
       unsubscribe();
     };
-  }, []);
+  }, [retryCount]);
 
   // Save to Firebase Firestore (pets collection)
   const handleSave = async () => {
     try {
       setIsSaving(true);
+      // 1. Save backup locally first so data is NEVER lost
+      saveRegistration(formData);
+
+      // 2. Save to Firebase with 10s timeout protection
       const docId = await savePetToFirestore(formData);
       setFormData((prev) => ({
         ...prev,
         firestoreDocId: docId,
         id: prev.id || docId,
       }));
+
+      // Update state immediately
+      setRecords((prev) => {
+        const idx = prev.findIndex(r => (r.firestoreDocId && r.firestoreDocId === docId) || r.id === formData.id);
+        if (idx >= 0) {
+          const cp = [...prev];
+          cp[idx] = { ...formData, firestoreDocId: docId };
+          return cp;
+        }
+        return [{ ...formData, firestoreDocId: docId }, ...prev];
+      });
+
+      setIsFirebaseConnected(true);
+      setLastFirebaseError(null);
       setSaveToast({
         message: 'บันทึกข้อมูลลง Firebase (collection: pets) สำเร็จ เรียลไทม์ตรงกันทุกเครื่อง!',
         type: 'success',
@@ -77,11 +105,15 @@ export default function App() {
       setTimeout(() => setSaveToast(null), 3500);
     } catch (err: any) {
       console.error('Save to Firebase error:', err);
+      const formatted = formatFirestoreError(err);
+      setLastFirebaseError(formatted);
+      setIsFirebaseConnected(false);
       setSaveToast({
-        message: `เกิดข้อผิดพลาดในการบันทึก: ${err?.message || 'โปรดตรวจสอบสิทธิ์ Firebase'}`,
+        message: formatted,
         type: 'error',
       });
-      setTimeout(() => setSaveToast(null), 5000);
+      setIsGuideModalOpen(true);
+      setTimeout(() => setSaveToast(null), 6000);
     } finally {
       setIsSaving(false);
     }
@@ -264,6 +296,7 @@ export default function App() {
         currentPetCount={formData.pets.length}
         isSaving={isSaving}
         isFirebaseConnected={isFirebaseConnected}
+        onOpenFirebaseGuide={() => setIsGuideModalOpen(true)}
       />
 
       {/* Main Content Area */}
@@ -322,6 +355,18 @@ export default function App() {
           if (confirmDialog?.onConfirm) confirmDialog.onConfirm();
         }}
         onCancel={() => setConfirmDialog(null)}
+      />
+
+      {/* Firebase Setup & Connection Recovery Modal */}
+      <FirebaseGuideModal
+        isOpen={isGuideModalOpen}
+        onClose={() => setIsGuideModalOpen(false)}
+        onRetry={() => {
+          setRetryCount((c) => c + 1);
+          setSaveToast({ message: 'กำลังทดสอบเชื่อมต่อ Firebase ใหม่...', type: 'success' });
+          setTimeout(() => setSaveToast(null), 2500);
+        }}
+        lastErrorMessage={lastFirebaseError || undefined}
       />
     </div>
   );

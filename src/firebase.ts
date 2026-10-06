@@ -1,25 +1,37 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
 import { getAnalytics, isSupported } from "firebase/analytics";
-import { getFirestore } from "firebase/firestore";
+import { initializeFirestore } from "firebase/firestore";
+import { getAuth, signInAnonymously } from "firebase/auth";
 
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "AIzaSyCdtEKO4S8Zw8O1mMjbw3TzoB_xW7tpOJk",
-  authDomain: "pet-register-8b8c2.firebaseapp.com",
-  projectId: "pet-register-8b8c2",
-  storageBucket: "pet-register-8b8c2.firebasestorage.app",
-  messagingSenderId: "986614489046",
-  appId: "1:986614489046:web:72b1f4c28015bb23540e77",
-  measurementId: "G-16Q3QGWFJM"
+  apiKey: "AIzaSyC5mJgJoO7mzc9h8uqvE4o7p6tILKN-tOE",
+  authDomain: "pet2regis.firebaseapp.com",
+  projectId: "pet2regis",
+  storageBucket: "pet2regis.firebasestorage.app",
+  messagingSenderId: "190872321435",
+  appId: "1:190872321435:web:87838a85d6378cd574b53e",
+  measurementId: "G-WXLYXFTT25"
 };
 
 // Initialize Firebase
 export const app = initializeApp(firebaseConfig);
 
-// Initialize Cloud Firestore and get a reference to the service
-export const db = getFirestore(app);
+// Initialize Cloud Firestore with auto-detect long polling to prevent hanging
+export const db = initializeFirestore(app, {
+  experimentalAutoDetectLongPolling: true,
+});
+
+// Initialize Auth and attempt anonymous sign-in if enabled in console
+export const auth = getAuth(app);
+if (typeof window !== "undefined") {
+  signInAnonymously(auth).catch((err) => {
+    // If anonymous auth is not yet enabled in Firebase Console, continue without blocking
+    console.info("Firebase Auth notice:", err?.message || err);
+  });
+}
 
 // Initialize Analytics conditionally for browser environments
 export let analytics: any = null;
@@ -28,9 +40,7 @@ if (typeof window !== "undefined") {
     if (supported) {
       analytics = getAnalytics(app);
     }
-  }).catch(() => {
-    // Analytics not supported in current environment
-  });
+  }).catch(() => {});
 }
 
 export default app;

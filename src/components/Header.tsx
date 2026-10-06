@@ -25,6 +25,7 @@ interface HeaderProps {
   currentPetCount: number;
   isSaving?: boolean;
   isFirebaseConnected?: boolean;
+  onOpenFirebaseGuide?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -40,6 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
   currentPetCount,
   isSaving = false,
   isFirebaseConnected = true,
+  onOpenFirebaseGuide,
 }) => {
   const [justSaved, setJustSaved] = React.useState(false);
 
@@ -128,10 +130,24 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Right Action Buttons */}
           <div className="flex items-center gap-2">
             {/* Firebase Live Badge */}
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
-              <span className={`w-2 h-2 rounded-full ${isFirebaseConnected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-              <span className="font-medium">Firebase Real-time</span>
-            </div>
+            <button
+              onClick={onOpenFirebaseGuide}
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 border rounded-lg text-[11px] transition cursor-pointer ${
+                isFirebaseConnected
+                  ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900 hover:bg-emerald-100'
+                  : 'bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100 animate-pulse'
+              }`}
+              title="คลิกเพื่อดูสถานะและวิธีตั้งค่า Firebase"
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isFirebaseConnected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'
+                }`}
+              />
+              <span className="font-semibold">
+                {isFirebaseConnected ? 'Firebase Real-time' : '⚠️ ตั้งค่า Firebase'}
+              </span>
+            </button>
 
             <button
               onClick={handleSave}
