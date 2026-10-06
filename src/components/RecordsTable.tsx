@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { PetRegistrationFormData } from '../types/form';
 import { exportRegistrationsToExcel, exportRegistrationsToCSV, downloadJSONFile } from '../utils/exportUtils';
 import { importAllDataFromJSON } from '../utils/storage';
+import { ConfirmModal } from './ConfirmModal';
 import {
   Search,
   FileSpreadsheet,
@@ -20,9 +21,10 @@ interface RecordsTableProps {
   records: PetRegistrationFormData[];
   activeId: string;
   onSelectRecord: (record: PetRegistrationFormData) => void;
-  onDeleteRecord: (id: string) => void;
+  onDeleteRecord: (id: string, firestoreDocId?: string) => void;
   onRefreshRecords: () => void;
   onPrintRecord: (record: PetRegistrationFormData) => void;
+  isFirebaseConnected?: boolean;
 }
 
 export const RecordsTable: React.FC<RecordsTableProps> = ({
@@ -32,9 +34,12 @@ export const RecordsTable: React.FC<RecordsTableProps> = ({
   onDeleteRecord,
   onRefreshRecords,
   onPrintRecord,
+  isFirebaseConnected = true,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [speciesFilter, setSpeciesFilter] = useState<'all' | 'dog' | 'cat'>('all');
+  const [itemToClear, setItemToClear] = useState<{ id: string; firestoreDocId?: string; ownerName: string } | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Filter records
   const filteredRecords = records.filter((rec) => {
@@ -79,10 +84,12 @@ export const RecordsTable: React.FC<RecordsTableProps> = ({
       if (content) {
         const success = importAllDataFromJSON(content);
         if (success) {
-          alert('นำเข้าข้อมูลสำเร็จ');
+          setToastMsg('นำเข้าข้อมูลสำเร็จ');
+          setTimeout(() => setToastMsg(null), 2500);
           onRefreshRecords();
         } else {
-          alert('รูปแบบไฟล์ JSON ไม่ถูกต้อง');
+          setToastMsg('รูปแบบไฟล์ JSON ไม่ถูกต้อง');
+          setTimeout(() => setToastMsg(null), 3000);
         }
       }
     };
@@ -92,12 +99,20 @@ export const RecordsTable: React.FC<RecordsTableProps> = ({
 
   return (
     <div className="space-y-5 pb-16">
+      {/* Toast Notification */}
+      {toastMsg && (
+        <div className="p-3 bg-slate-900 text-white rounded-xl text-xs font-semibold shadow-md flex items-center justify-between">
+          <span>{toastMsg}</span>
+          <button onClick={() => setToastMsg(null)} className="text-slate-400 hover:text-white ml-2">✕</button>
+        </div>
+      )}
+
       {/* Top Statistics Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
           <div className="text-xs font-medium text-slate-500">จำนวนคำขอทั้งหมด</div>
           <div className="text-2xl font-bold text-slate-900 mt-1">{totalApps}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">แบบคำขอขึ้นทะเบียน</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">แบบคำขอใน Firebase</div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
@@ -113,9 +128,14 @@ export const RecordsTable: React.FC<RecordsTableProps> = ({
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
-          <div className="text-xs font-medium text-emerald-600">รวมสัตว์เลี้ยงขึ้นทะเบียน</div>
+          <div className="text-xs font-medium text-emerald-600 flex items-center justify-between">
+            <span>รวมสัตว์เลี้ยงทั้งหมด</span>
+            <span className="flex items-center gap-1 text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-normal">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Live
+            </span>
+          </div>
           <div className="text-2xl font-bold text-emerald-900 mt-1">{totalPets}</div>
-          <div className="text-[11px] text-emerald-500 mt-0.5">สุนัขและแมวทั้งหมด</div>
+          <div className="text-[11px] text-emerald-600 mt-0.5">ซิงค์แบบ Real-time (pets)</div>
         </div>
       </div>
 
@@ -284,33 +304,38 @@ export const RecordsTable: React.FC<RecordsTableProps> = ({
                       </td>
 
                       <td className="py-3 px-4 text-right">
-                        <div className="inline-flex items-center gap-1">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             onClick={() => onSelectRecord(rec)}
-                            className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg text-xs font-medium transition"
                             title="เปิดแก้ไขในแบบฟอร์ม"
                           >
-                            <Edit3 className="w-4 h-4" />
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>แก้ไข</span>
                           </button>
 
                           <button
                             onClick={() => onPrintRecord(rec)}
-                            className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-lg transition"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-medium transition"
                             title="ดูเอกสารทางการ A4 เพื่อพิมพ์"
                           >
-                            <Printer className="w-4 h-4" />
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>พิมพ์</span>
                           </button>
 
                           <button
                             onClick={() => {
-                              if (window.confirm(`ต้องการลบรายการของ "${ownerName}" หรือไม่?`)) {
-                                onDeleteRecord(rec.id);
-                              }
+                              setItemToClear({
+                                id: rec.id,
+                                firestoreDocId: rec.firestoreDocId,
+                                ownerName: ownerName,
+                              });
                             }}
-                            className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition"
-                            title="ลบรายการนี้"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg text-xs font-semibold transition active:scale-95 cursor-pointer"
+                            title="ล้างข้อมูลรายการนี้ออกจากระบบ (Firebase)"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                            <span>ล้างข้อมูล</span>
                           </button>
                         </div>
                       </td>
@@ -322,6 +347,23 @@ export const RecordsTable: React.FC<RecordsTableProps> = ({
           </table>
         </div>
       </div>
+
+      {/* In-app Confirmation Modal for clearing item */}
+      <ConfirmModal
+        isOpen={itemToClear !== null}
+        title="ยืนยันการล้างข้อมูลคำขอ"
+        message={`คุณต้องการล้างข้อมูลคำขอขึ้นทะเบียนของ "${itemToClear?.ownerName || ''}" ออกจากระบบ (Firebase) หรือไม่? ข้อมูลจะถูกลบและซิงค์ทันทีทุกเครื่อง`}
+        confirmText="ยืนยันล้างข้อมูล"
+        cancelText="ยกเลิก"
+        isDanger={true}
+        onConfirm={() => {
+          if (itemToClear) {
+            onDeleteRecord(itemToClear.id, itemToClear.firestoreDocId);
+            setItemToClear(null);
+          }
+        }}
+        onCancel={() => setItemToClear(null)}
+      />
     </div>
   );
 };

@@ -10,59 +10,133 @@ import {
   sampleFormData,
 } from './types/form';
 import {
-  loadSavedRegistrations,
-  saveRegistration,
-  deleteRegistration,
-} from './utils/storage';
+  subscribeToPets,
+  savePetToFirestore,
+  deletePetFromFirestore,
+} from './services/petFirebaseService';
+import { deleteRegistration } from './utils/storage';
 import { Header } from './components/Header';
 import { FormSection } from './components/FormSection';
 import { OfficialDocumentView } from './components/OfficialDocumentView';
 import { RecordsTable } from './components/RecordsTable';
 import { GuidelinesModal } from './components/GuidelinesModal';
+import { ConfirmModal } from './components/ConfirmModal';
 
 export default function App() {
   const [formData, setFormData] = useState<PetRegistrationFormData>(() => {
-    // Start with sample data so the user can immediately see everything working!
     return sampleFormData;
   });
 
   const [activeTab, setActiveTab] = useState<'form' | 'document' | 'records'>('form');
   const [records, setRecords] = useState<PetRegistrationFormData[]>([]);
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isFirebaseConnected, setIsFirebaseConnected] = useState(true);
+  const [saveToast, setSaveToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    confirmText?: string;
+    onConfirm: () => void;
+  } | null>(null);
 
-  // Load saved records on mount
+  // Subscribe to real-time updates from Firebase Firestore 'pets' collection via onSnapshot
   useEffect(() => {
-    const saved = loadSavedRegistrations();
-    setRecords(saved);
+    const unsubscribe = subscribeToPets(
+      (livePets) => {
+        setRecords(livePets);
+        setIsFirebaseConnected(true);
+      },
+      (error) => {
+        console.error('Firebase real-time sync error:', error);
+        setIsFirebaseConnected(false);
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
-  const handleSave = () => {
-    saveRegistration(formData);
-    const updated = loadSavedRegistrations();
-    setRecords(updated);
+  // Save to Firebase Firestore (pets collection)
+  const handleSave = async () => {
+    try {
+      setIsSaving(true);
+      const docId = await savePetToFirestore(formData);
+      setFormData((prev) => ({
+        ...prev,
+        firestoreDocId: docId,
+        id: prev.id || docId,
+      }));
+      setSaveToast({
+        message: 'บันทึกข้อมูลลง Firebase (collection: pets) สำเร็จ เรียลไทม์ตรงกันทุกเครื่อง!',
+        type: 'success',
+      });
+      setTimeout(() => setSaveToast(null), 3500);
+    } catch (err: any) {
+      console.error('Save to Firebase error:', err);
+      setSaveToast({
+        message: `เกิดข้อผิดพลาดในการบันทึก: ${err?.message || 'โปรดตรวจสอบสิทธิ์ Firebase'}`,
+        type: 'error',
+      });
+      setTimeout(() => setSaveToast(null), 5000);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleNewForm = () => {
-    if (
-      window.confirm(
-        'ต้องการเขียนคำขอขึ้นทะเบียนใหม่หรือไม่? ข้อมูลปัจจุบันในแบบฟอร์มจะถูกรีเซ็ต'
-      )
-    ) {
-      const fresh = getInitialFormData();
-      setFormData(fresh);
-      setActiveTab('form');
-    }
+    setConfirmDialog({
+      isOpen: true,
+      title: 'เขียนคำขอขึ้นทะเบียนใหม่',
+      message: 'ต้องการเริ่มเขียนคำขอขึ้นทะเบียนใหม่หรือไม่? ข้อมูลปัจจุบันในแบบฟอร์มจะถูกรีเซ็ต',
+      confirmText: 'เขียนคำขอใหม่',
+      onConfirm: () => {
+        const fresh = getInitialFormData();
+        setFormData(fresh);
+        setActiveTab('form');
+        setConfirmDialog(null);
+        setSaveToast({
+          message: 'เริ่มต้นคำขอใหม่เรียบร้อยแล้ว',
+          type: 'success',
+        });
+        setTimeout(() => setSaveToast(null), 2000);
+      },
+    });
   };
 
   const handleResetForm = () => {
-    if (window.confirm('คุณแน่ใจหรือไม่ว่าต้องการล้างข้อมูลในฟอร์มปัจจุบันทั้งหมด?')) {
-      const fresh = getInitialFormData();
-      setFormData(fresh);
-    }
+    setConfirmDialog({
+      isOpen: true,
+      title: 'ยืนยันการล้างข้อมูลที่กรอก',
+      message: 'คุณต้องการล้างข้อมูลในแบบฟอร์มปัจจุบันทั้งหมดใช่หรือไม่? ข้อมูลที่ยังไม่ได้บันทึกจะหายไป',
+      confirmText: 'ยืนยันล้างข้อมูล',
+      onConfirm: () => {
+        const fresh = getInitialFormData();
+        setFormData(fresh);
+        setConfirmDialog(null);
+        setSaveToast({
+          message: 'ล้างข้อมูลที่กรอกเรียบร้อยแล้ว',
+          type: 'success',
+        });
+        setTimeout(() => setSaveToast(null), 2000);
+      },
+    });
   };
 
   const handleLoadSample = () => {
-    setFormData(sampleFormData);
+    // Fresh sample without firestoreDocId so user can addDoc directly
+    setFormData({
+      ...sampleFormData,
+      id: `reg-${Date.now()}`,
+      firestoreDocId: undefined,
+    });
+    setSaveToast({
+      message: 'โหลดตัวอย่างข้อมูลเรียบร้อยแล้ว',
+      type: 'success',
+    });
+    setTimeout(() => setSaveToast(null), 2000);
   };
 
   const handleSelectRecord = (record: PetRegistrationFormData) => {
@@ -78,11 +152,32 @@ export default function App() {
     }, 400);
   };
 
-  const handleDeleteRecord = (id: string) => {
-    const updated = deleteRegistration(id);
-    setRecords(updated);
-    if (formData.id === id) {
-      setFormData(getInitialFormData());
+  const handleDeleteRecord = async (id: string, firestoreDocId?: string) => {
+    try {
+      const targetDocId = firestoreDocId || id;
+      // Optimistically remove from state immediately
+      setRecords((prev) => prev.filter((r) => (firestoreDocId ? r.firestoreDocId !== firestoreDocId : true) && r.id !== id));
+      deleteRegistration(id);
+      if (firestoreDocId) deleteRegistration(firestoreDocId);
+
+      await deletePetFromFirestore(targetDocId);
+
+      if (formData.firestoreDocId === targetDocId || formData.id === id) {
+        setFormData(getInitialFormData());
+      }
+
+      setSaveToast({
+        message: 'ล้างข้อมูลออกจากระบบ (Firebase) สำเร็จ',
+        type: 'success',
+      });
+      setTimeout(() => setSaveToast(null), 2500);
+    } catch (err: any) {
+      console.error('Delete from Firebase error:', err);
+      setSaveToast({
+        message: `ไม่สามารถลบข้อมูลได้: ${err?.message || 'ข้อผิดพลาดเครือข่าย'}`,
+        type: 'error',
+      });
+      setTimeout(() => setSaveToast(null), 4000);
     }
   };
 
@@ -99,17 +194,36 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 antialiased">
+      {/* Toast Notification */}
+      {saveToast && (
+        <div className="fixed top-20 right-6 z-50 animate-bounce duration-300">
+          <div
+            className={`px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 ${
+              saveToast.type === 'success'
+                ? 'bg-emerald-900 text-emerald-100 border-emerald-700'
+                : 'bg-rose-900 text-rose-100 border-rose-700'
+            }`}
+          >
+            <span>{saveToast.type === 'success' ? '✓' : '⚠️'}</span>
+            <span>{saveToast.message}</span>
+          </div>
+        </div>
+      )}
+
       {/* Header with Navigation and Quick Actions */}
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onOpenGuidelines={() => setIsGuidelinesOpen(true)}
         onNewForm={handleNewForm}
+        onResetForm={handleResetForm}
         onLoadSample={handleLoadSample}
         onSave={handleSave}
         onPrint={handlePrint}
         recordsCount={records.length}
         currentPetCount={formData.pets.length}
+        isSaving={isSaving}
+        isFirebaseConnected={isFirebaseConnected}
       />
 
       {/* Main Content Area */}
@@ -122,6 +236,7 @@ export default function App() {
             onPreviewA4={() => setActiveTab('document')}
             onReset={handleResetForm}
             onLoadSample={handleLoadSample}
+            isSaving={isSaving}
           />
         )}
 
@@ -135,11 +250,12 @@ export default function App() {
         {activeTab === 'records' && (
           <RecordsTable
             records={records}
-            activeId={formData.id}
+            activeId={formData.firestoreDocId || formData.id}
             onSelectRecord={handleSelectRecord}
             onDeleteRecord={handleDeleteRecord}
-            onRefreshRecords={() => setRecords(loadSavedRegistrations())}
+            onRefreshRecords={() => {}}
             onPrintRecord={handlePrintRecord}
+            isFirebaseConnected={isFirebaseConnected}
           />
         )}
       </main>
@@ -148,6 +264,20 @@ export default function App() {
       <GuidelinesModal
         isOpen={isGuidelinesOpen}
         onClose={() => setIsGuidelinesOpen(false)}
+      />
+
+      {/* Global In-app Confirmation Dialog (replaces blocked window.confirm) */}
+      <ConfirmModal
+        isOpen={confirmDialog !== null && confirmDialog.isOpen}
+        title={confirmDialog?.title || 'ยืนยันการทำรายการ'}
+        message={confirmDialog?.message || ''}
+        confirmText={confirmDialog?.confirmText || 'ยืนยัน'}
+        cancelText="ยกเลิก"
+        isDanger={true}
+        onConfirm={() => {
+          if (confirmDialog?.onConfirm) confirmDialog.onConfirm();
+        }}
+        onCancel={() => setConfirmDialog(null)}
       />
     </div>
   );

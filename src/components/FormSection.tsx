@@ -16,8 +16,34 @@ import {
   ShieldCheck,
   Syringe,
   Home,
-  Check
+  Check,
+  Dices,
+  RotateCcw
 } from 'lucide-react';
+
+const PET_NAMES_DOG_MALE = [
+  'ช็อกโก้ (Choco)', 'นำโชค', 'มารวย', 'ลัคกี้ (Lucky)', 'โบชี่', 'รถถัง',
+  'กังฟู', 'ถุงเงิน', 'บราวนี่ (Brownie)', 'สิงโต', 'กัปตัน', 'กาแฟ', 'บ๊อบบี้',
+  'ซูโม่', 'ฮีโร่ (Hero)', 'เจ้าหลง', 'บิ๊กบอส', 'ม็อคค่า', 'เฉาก๊วย', 'ไทเกอร์'
+];
+
+const PET_NAMES_DOG_FEMALE = [
+  'มอลลี่ (Molly)', 'ลูลู่', 'เบลล่า (Bella)', 'ถุงทอง', 'มะลิ', 'มิลค์กี้',
+  'ดอลลี่', 'ชาเขียว', 'เจ้าสัว', 'ดุ๊กดิ๊ก', 'ลูกชุบ', 'พุดดิ้ง (Pudding)',
+  'ซากุระ', 'พารวย', 'โคลเวอร์ (Clover)', 'สโนว์ (Snow)', 'ส้มโอ', 'น้ำผึ้ง'
+];
+
+const PET_NAMES_CAT_MALE = [
+  'มีมี่ (Mimi)', 'โอริโอ้ (Oreo)', 'ลาเต้ (Latte)', 'มอมแมม', 'เสือน้อย',
+  'ทิกเกอร์', 'โกโก้', 'เฉาก๊วย', 'กะทิ', 'ส้มจี๊ด', 'ข้าวเหนียว', 'ไข่ต้ม',
+  'หมูหวาน', 'ชาโคล', 'กวนอู', 'พาสต้า', 'บาวน์ตี้', 'การ์ฟิลด์ (Garfield)'
+];
+
+const PET_NAMES_CAT_FEMALE = [
+  'โมจิ (Moji)', 'มิวสิค', 'มะนาว', 'คิตตี้ (Kitty)', 'มุกดา', 'ข้าวสวย',
+  'ซูชิ (Sushi)', 'ขนมครก', 'ยูกิ', 'แป้งหอม', 'สายไหม', 'ไข่ตุ๋น', 'โบนัส',
+  'มินนี่ (Minnie)', 'ปุยฝ้าย', 'พะโล้', 'คาราเมล', 'นารี'
+];
 
 interface FormSectionProps {
   formData: PetRegistrationFormData;
@@ -26,6 +52,7 @@ interface FormSectionProps {
   onPreviewA4: () => void;
   onReset: () => void;
   onLoadSample: () => void;
+  isSaving?: boolean;
 }
 
 const THAI_MONTHS = [
@@ -40,6 +67,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
   onPreviewA4,
   onReset,
   onLoadSample,
+  isSaving = false,
 }) => {
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -131,7 +159,6 @@ export const FormSection: React.FC<FormSectionProps> = ({
   // Remove pet
   const handleRemovePet = (id: string) => {
     if (formData.pets.length <= 1) {
-      alert('ต้องมีรายการสัตว์เลี้ยงอย่างน้อย ๑ ตัว');
       return;
     }
     const updated = formData.pets
@@ -182,6 +209,25 @@ export const FormSection: React.FC<FormSectionProps> = ({
     });
   };
 
+  // Random pet name generator
+  const handleRandomPetName = (petIndex: number, species: 'สุนัข' | 'แมว', gender: 'ผู้' | 'เมีย') => {
+    let pool = PET_NAMES_DOG_MALE;
+    if (species === 'สุนัข') {
+      pool = gender === 'ผู้' ? PET_NAMES_DOG_MALE : PET_NAMES_DOG_FEMALE;
+    } else {
+      pool = gender === 'ผู้' ? PET_NAMES_CAT_MALE : PET_NAMES_CAT_FEMALE;
+    }
+    const currentName = formData.pets[petIndex]?.name;
+    const available = pool.filter((n) => n !== currentName);
+    const chosenList = available.length > 0 ? available : pool;
+    const randomName = chosenList[Math.floor(Math.random() * chosenList.length)];
+
+    const targetPet = formData.pets[petIndex];
+    if (targetPet) {
+      updatePet(petIndex, { ...targetPet, name: randomName });
+    }
+  };
+
   const idValidation = validateThaiCitizenId(formData.owner.citizenId);
 
   const handleSaveClick = () => {
@@ -214,7 +260,15 @@ export const FormSection: React.FC<FormSectionProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+        <div className="flex items-center gap-2 self-end sm:self-center shrink-0 flex-wrap">
+          <button
+            onClick={onReset}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 rounded-lg text-xs font-semibold shadow-2xs transition"
+            title="ล้างข้อมูลที่กรอกในแบบฟอร์ม"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-rose-600" />
+            ล้างข้อมูลที่กรอก
+          </button>
           <button
             onClick={onLoadSample}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-amber-300 text-amber-900 hover:bg-amber-50 rounded-lg text-xs font-semibold shadow-2xs transition"
@@ -224,10 +278,17 @@ export const FormSection: React.FC<FormSectionProps> = ({
           </button>
           <button
             onClick={handleSaveClick}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition"
+            disabled={isSaving}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-lg text-xs font-semibold shadow-xs transition"
           >
-            {saveSuccess ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
-            {saveSuccess ? 'บันทึกแล้ว' : 'บันทึกข้อมูล'}
+            {isSaving ? (
+              <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            ) : saveSuccess ? (
+              <Check className="w-3.5 h-3.5" />
+            ) : (
+              <Save className="w-3.5 h-3.5" />
+            )}
+            {isSaving ? 'กำลังบันทึกลง Firebase...' : saveSuccess ? 'บันทึกแล้ว' : 'บันทึกข้อมูล (Firebase)'}
           </button>
         </div>
       </div>
@@ -837,13 +898,24 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 </div>
 
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">ชื่อสัตว์</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-slate-700">ชื่อสัตว์</label>
+                    <button
+                      type="button"
+                      onClick={() => handleRandomPetName(index, pet.species, pet.gender)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-md border border-indigo-200 transition active:scale-95"
+                      title="สุ่มชื่อน่ารักๆ สำหรับสัตว์เลี้ยง"
+                    >
+                      <Dices className="w-3 h-3 text-indigo-500" />
+                      สุ่มชื่อ
+                    </button>
+                  </div>
                   <input
                     type="text"
                     value={pet.name}
                     onChange={(e) => updatePet(index, { ...pet, name: e.target.value })}
-                    placeholder="เช่น ช็อกโก้"
-                    className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm"
+                    placeholder="เช่น ช็อกโก้, มารวย"
+                    className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                   />
                 </div>
 
@@ -1213,10 +1285,17 @@ export const FormSection: React.FC<FormSectionProps> = ({
 
           <button
             onClick={handleSaveClick}
-            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition active:scale-95"
+            disabled={isSaving}
+            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-lg text-xs font-semibold shadow-xs transition active:scale-95"
           >
-            {saveSuccess ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-            {saveSuccess ? 'บันทึกสำเร็จ!' : 'บันทึกข้อมูล'}
+            {isSaving ? (
+              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            ) : saveSuccess ? (
+              <Check className="w-4 h-4" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            {isSaving ? 'กำลังบันทึกลง Firebase...' : saveSuccess ? 'บันทึกสำเร็จ!' : 'บันทึกข้อมูล (Firebase)'}
           </button>
 
           <button

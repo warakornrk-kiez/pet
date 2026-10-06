@@ -8,7 +8,8 @@ import {
   Sparkles,
   Printer,
   Save,
-  Check
+  Check,
+  RotateCcw
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -16,11 +17,14 @@ interface HeaderProps {
   setActiveTab: (tab: 'form' | 'document' | 'records') => void;
   onOpenGuidelines: () => void;
   onNewForm: () => void;
+  onResetForm?: () => void;
   onLoadSample: () => void;
   onSave: () => void;
   onPrint: () => void;
   recordsCount: number;
   currentPetCount: number;
+  isSaving?: boolean;
+  isFirebaseConnected?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -28,11 +32,14 @@ export const Header: React.FC<HeaderProps> = ({
   setActiveTab,
   onOpenGuidelines,
   onNewForm,
+  onResetForm,
   onLoadSample,
   onSave,
   onPrint,
   recordsCount,
   currentPetCount,
+  isSaving = false,
+  isFirebaseConnected = true,
 }) => {
   const [justSaved, setJustSaved] = React.useState(false);
 
@@ -120,12 +127,27 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Right Action Buttons */}
           <div className="flex items-center gap-2">
+            {/* Firebase Live Badge */}
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
+              <span className={`w-2 h-2 rounded-full ${isFirebaseConnected ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+              <span className="font-medium">Firebase Real-time</span>
+            </div>
+
             <button
               onClick={handleSave}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition active:scale-95"
+              disabled={isSaving}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-lg text-xs font-semibold shadow-xs transition active:scale-95"
             >
-              {justSaved ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{justSaved ? 'บันทึกแล้ว' : 'บันทึกข้อมูล'}</span>
+              {isSaving ? (
+                <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : justSaved ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {isSaving ? 'กำลังบันทึก...' : justSaved ? 'บันทึกแล้ว' : 'บันทึกข้อมูล'}
+              </span>
             </button>
 
             <button
@@ -156,6 +178,19 @@ export const Header: React.FC<HeaderProps> = ({
             <PlusCircle className="w-3.5 h-3.5 text-emerald-600" />
             เขียนคำขอใหม่
           </button>
+
+          {onResetForm && (
+            <>
+              <span className="text-slate-300">|</span>
+              <button
+                onClick={onResetForm}
+                className="flex items-center gap-1 text-slate-700 hover:text-rose-700 font-medium transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-rose-600" />
+                ล้างข้อมูลที่กรอก
+              </button>
+            </>
+          )}
 
           <span className="text-slate-300">|</span>
 

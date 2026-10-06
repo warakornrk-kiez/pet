@@ -40,6 +40,7 @@ export interface PetDetail {
 
 export interface PetRegistrationFormData {
   id: string;
+  firestoreDocId?: string;
   createdAt: string;
   updatedAt: string;
 
