@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PetRegistrationFormData, PetDetail, createEmptyPet, AddressInfo } from '../types/form';
-import { validateThaiCitizenId, formatCitizenIdDisplay } from '../utils/thaiFormatter';
+import { validateThaiCitizenId, formatCitizenIdDisplay, toThaiNumber, toArabicNumber } from '../utils/thaiFormatter';
 import {
   Plus,
   Trash2,
@@ -245,6 +245,26 @@ export const FormSection: React.FC<FormSectionProps> = ({
     (formData.petCounts.catMale || 0) +
     (formData.petCounts.catFemale || 0);
 
+  const handleSetTodayDateArabic = () => {
+    const now = new Date();
+    onChange({
+      ...formData,
+      day: String(now.getDate()),
+      month: THAI_MONTHS[now.getMonth()],
+      year: String(now.getFullYear() + 543),
+    });
+  };
+
+  const handleSetTodayDateThai = () => {
+    const now = new Date();
+    onChange({
+      ...formData,
+      day: toThaiNumber(now.getDate()),
+      month: THAI_MONTHS[now.getMonth()],
+      year: toThaiNumber(now.getFullYear() + 543),
+    });
+  };
+
   return (
     <div className="space-y-6 pb-20">
       {/* Top Banner Notice */}
@@ -298,12 +318,30 @@ export const FormSection: React.FC<FormSectionProps> = ({
 
       {/* SECTION 0: Location and Date */}
       <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 mb-4 gap-2">
           <div className="flex items-center gap-2 font-bold text-slate-800 text-base">
             <Calendar className="w-5 h-5 text-indigo-600" />
             สถานที่และวันที่ยื่นคำขอ
           </div>
-          <span className="text-xs text-slate-400">หัวเรื่องแบบฟอร์ม</span>
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-slate-500 hidden sm:inline">ใส่วันที่วันนี้:</span>
+            <button
+              type="button"
+              onClick={handleSetTodayDateArabic}
+              className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 rounded-lg font-medium transition cursor-pointer"
+              title="ตั้งค่าวันที่เป็นวันนี้ (เลขอารบิก เช่น 15 พ.ศ. 2569)"
+            >
+              📅 ใช้วันนี้ (เลขอารบิก)
+            </button>
+            <button
+              type="button"
+              onClick={handleSetTodayDateThai}
+              className="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 rounded-lg font-medium transition cursor-pointer"
+              title="ตั้งค่าวันที่เป็นวันนี้ (เลขไทย เช่น ๑๕ พ.ศ. ๒๕๖๙)"
+            >
+              🇹🇭 ใช้วันนี้ (เลขไทย)
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -321,14 +359,35 @@ export const FormSection: React.FC<FormSectionProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              วันที่ (๑ - ๓๑)
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-medium text-slate-700">
+                วันที่ (๑ - ๓๑ หรือ 1 - 31)
+              </label>
+              <div className="flex gap-1 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...formData, day: toArabicNumber(formData.day) })}
+                  className="text-indigo-600 hover:underline cursor-pointer"
+                  title="แปลงเป็นเลขอารบิก"
+                >
+                  อารบิก
+                </button>
+                <span className="text-slate-300">/</span>
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...formData, day: toThaiNumber(formData.day) })}
+                  className="text-indigo-600 hover:underline cursor-pointer"
+                  title="แปลงเป็นเลขไทย"
+                >
+                  ไทย
+                </button>
+              </div>
+            </div>
             <input
               type="text"
               value={formData.day}
               onChange={(e) => onChange({ ...formData, day: e.target.value })}
-              placeholder="เช่น ๑๕"
+              placeholder="เช่น 15 หรือ ๑๕"
               className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
           </div>
@@ -349,14 +408,35 @@ export const FormSection: React.FC<FormSectionProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                พ.ศ.
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-medium text-slate-700">
+                  พ.ศ.
+                </label>
+                <div className="flex gap-1 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => onChange({ ...formData, year: toArabicNumber(formData.year) })}
+                    className="text-indigo-600 hover:underline cursor-pointer"
+                    title="แปลงเป็นเลขอารบิก"
+                  >
+                    อารบิก
+                  </button>
+                  <span className="text-slate-300">/</span>
+                  <button
+                    type="button"
+                    onClick={() => onChange({ ...formData, year: toThaiNumber(formData.year) })}
+                    className="text-indigo-600 hover:underline cursor-pointer"
+                    title="แปลงเป็นเลขไทย"
+                  >
+                    ไทย
+                  </button>
+                </div>
+              </div>
               <input
                 type="text"
                 value={formData.year}
                 onChange={(e) => onChange({ ...formData, year: e.target.value })}
-                placeholder="๒๕๖๙"
+                placeholder="2569 หรือ ๒๕๖๙"
                 className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>

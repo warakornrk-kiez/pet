@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { PetRegistrationFormData, PetDetail } from '../types/form';
-import { toThaiNumber } from '../utils/thaiFormatter';
+import { toThaiNumber, toArabicNumber } from '../utils/thaiFormatter';
 import { exportRegistrationsToExcel, exportRegistrationsToCSV } from '../utils/exportUtils';
 import {
   Printer,
@@ -40,10 +40,10 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   const [signatureMode, setSignatureMode] = useState<'blank' | 'filled' | 'dots'>('blank');
   const [zoomLevel, setZoomLevel] = useState<number>(100);
 
-  // Convert numbers based on selected display preference
+  // Convert numbers based on selected display preference (Thai numerals vs Arabic numerals)
   const formatNum = (val: string | number | undefined | null): string => {
     if (val === undefined || val === null || val === '') return '';
-    return numeralType === 'thai' ? toThaiNumber(val) : String(val);
+    return numeralType === 'thai' ? toThaiNumber(val) : toArabicNumber(val);
   };
 
   const inkClass = inkColor === 'blue' ? 'text-blue-900 font-medium' : 'text-slate-900 font-medium';
@@ -332,7 +332,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
     return (
       <>
         {/* Document Header */}
-        <div className={`text-center font-bold tracking-wide text-slate-900 ${compact ? 'text-[17px] mb-0.5' : 'text-[22px] mb-2'}`}>
+        <div className={`gov-doc-title text-center font-bold tracking-wide text-slate-900 ${compact ? 'text-[17px] mb-0.5' : 'text-[22px] mb-2'}`}>
           แบบคำขอขึ้นทะเบียนสุนัข-แมว
         </div>
 
@@ -364,7 +364,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
         {/* ๑. ประวัติเจ้าของ */}
         <div className={compact ? 'mt-0.5' : 'mt-2'}>
-          <div className={`font-bold text-slate-900 ${compact ? 'text-[12.5px] mb-0.5' : 'text-[15.5px] mb-1'}`}>
+          <div className={`gov-section-title font-bold text-slate-900 ${compact ? 'text-[12.5px] mb-0.5' : 'text-[15.5px] mb-1'}`}>
             {formatNum('1')}. ประวัติเจ้าของ
           </div>
 
@@ -416,7 +416,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
         {/* ๒. ข้อมูลด้านสัตว์เลี้ยง */}
         <div className={compact ? 'mt-0.5' : 'mt-3'}>
-          <div className={`font-bold text-slate-900 ${compact ? 'text-[12.5px] mb-0.5' : 'text-[15.5px] mb-0.5'}`}>
+          <div className={`gov-section-title font-bold text-slate-900 ${compact ? 'text-[12.5px] mb-0.5' : 'text-[15.5px] mb-0.5'}`}>
             {formatNum('2')}. ข้อมูลด้านสัตว์เลี้ยง
           </div>
 
@@ -939,7 +939,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
             return (
               <div
                 key={`print-page-${pageInfo.pageNumber}`}
-                className={`print-page w-[210mm] min-h-[297mm] bg-white text-black shadow-xl border border-slate-200 rounded-sm relative font-sarabun leading-normal selection:bg-blue-100 print:border-none print:shadow-none print:rounded-none print:m-0 print:p-0 ${
+                className={`print-page w-[210mm] min-h-[297mm] bg-white text-black shadow-xl border border-slate-200 rounded-sm relative font-sarabun leading-normal selection:bg-blue-100 print:border-none print:shadow-none print:rounded-none print:m-0 print:p-0 print:min-h-0 print:h-auto print:w-full print:max-w-full ${
                   isSinglePageFit
                     ? 'single-page-fit p-[5mm_8mm_4mm_8mm] text-[11.5px]'
                     : 'p-[14mm_16mm_12mm_16mm] text-[13.5px]'
@@ -955,7 +955,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
                 {/* ๓. ข้อมูลการขึ้นทะเบียน (สำหรับเจ้าหน้าที่) */}
                 <div className={isSinglePageFit ? 'mt-1.5' : 'mt-3.5'}>
-                  <div className={`font-bold text-slate-900 mb-0.5 ${isSinglePageFit ? 'text-[14px]' : 'text-[15.5px]'}`}>
+                  <div className={`gov-section-title font-bold text-slate-900 mb-0.5 ${isSinglePageFit ? 'text-[14px]' : 'text-[15.5px]'}`}>
                     {pageInfo.isFirstPage ? (
                       <>
                         {formatNum('3')}. ข้อมูลการขึ้นทะเบียน <span className="text-slate-600 font-normal text-xs">(สำหรับเจ้าหน้าที่)</span>
