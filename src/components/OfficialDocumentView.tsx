@@ -14,7 +14,10 @@ import {
   Plus,
   Trash2,
   Check,
-  PenTool
+  PenTool,
+  Type,
+  SlidersHorizontal,
+  RotateCcw
 } from 'lucide-react';
 
 interface OfficialDocumentViewProps {
@@ -39,8 +42,22 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   const [inkColor, setInkColor] = useState<'blue' | 'black'>('blue');
   const [signatureMode, setSignatureMode] = useState<'blank' | 'filled' | 'dots'>('blank');
   const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const [isPrinting, setIsPrinting] = useState<boolean>(false);
 
-  // Convert numbers based on selected display preference (Thai numerals vs Arabic numerals)
+  // Custom Font Size & Page Layout Controls
+  const [fontSize, setFontSize] = useState<number>(13.5);
+  const [spacingDensity, setSpacingDensity] = useState<'compact' | 'normal' | 'spacious'>('compact');
+  const [marginPreset, setMarginPreset] = useState<'narrow' | 'normal' | 'wide'>('normal');
+  const [lineHeight, setLineHeight] = useState<number>(1.35);
+
+  const handleResetLayout = () => {
+    setFontSize(13.5);
+    setSpacingDensity('compact');
+    setMarginPreset('normal');
+    setLineHeight(1.35);
+  };
+
+  // Convert numbers based on selected display preference (converting both ways properly)
   const formatNum = (val: string | number | undefined | null): string => {
     if (val === undefined || val === null || val === '') return '';
     return numeralType === 'thai' ? toThaiNumber(val) : toArabicNumber(val);
@@ -49,21 +66,19 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   const inkClass = inkColor === 'blue' ? 'text-blue-900 font-medium' : 'text-slate-900 font-medium';
 
   // 13-digit ID box renderer
-  const renderIdBoxes = (citizenId: string, compact = false) => {
+  const renderIdBoxes = (citizenId: string) => {
     const raw = citizenId ? citizenId.replace(/[^0-9]/g, '') : '';
     const padded = raw.padEnd(13, ' ').split('').slice(0, 13);
     const groupIndices = [1, 5, 10, 12];
 
     return (
-      <span className="inline-flex items-center gap-0.5 mx-1 align-middle select-none">
+      <span className="inline-flex items-center gap-0.5 mx-1.5 align-middle select-none">
         {padded.map((digit, idx) => {
           const isDashAfter = groupIndices.includes(idx + 1);
           const displayChar = digit === ' ' ? '' : formatNum(digit);
           return (
             <React.Fragment key={idx}>
-              <span className={`inline-flex items-center justify-center border border-slate-700 bg-white text-center font-bold leading-none text-slate-900 ${
-                compact ? 'w-[14px] h-[17px] text-[11px]' : 'w-[17px] h-[20px] text-[13px]'
-              }`}>
+              <span className="inline-flex items-center justify-center w-[17px] h-[20px] border border-slate-700 bg-white text-center font-bold text-[13px] leading-none text-slate-900">
                 <span className={inkClass}>{displayChar}</span>
               </span>
               {isDashAfter && <span className="text-slate-600 font-bold px-0.5 text-xs">-</span>}
@@ -75,12 +90,10 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   };
 
   // Render Checkbox with Thai tick or space
-  const renderCheckbox = (checked: boolean, label: string, compact = false) => {
+  const renderCheckbox = (checked: boolean, label: string) => {
     return (
-      <span className={`inline-flex items-center select-none ${compact ? 'gap-1 mr-2 text-[11.5px]' : 'gap-1.5 mr-3 text-[12.5px]'}`}>
-        <span className={`inline-flex items-center justify-center border border-slate-800 bg-white leading-none font-bold ${
-          compact ? 'w-3 h-3 text-[10px]' : 'w-3.5 h-3.5 text-[12px]'
-        }`}>
+      <span className="inline-flex items-center gap-1.5 mr-3 select-none">
+        <span className="inline-flex items-center justify-center w-3.5 h-3.5 border border-slate-800 bg-white text-[12px] leading-none font-bold">
           {checked ? <span className={inkColor === 'blue' ? 'text-blue-800 font-bold' : 'text-slate-950 font-bold'}>✓</span> : null}
         </span>
         <span>{label}</span>
@@ -102,6 +115,8 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
   // Render Individual Pet Section
   const renderPetSection = (pet: PetDetail, displayIndex: number, compact = false) => {
+    const isCompact = spacingDensity === 'compact' || compact;
+    const isSpacious = spacingDensity === 'spacious';
     const thaiIdx = formatNum(displayIndex);
     const isDog = pet.species === 'สุนัข';
     const isCat = pet.species === 'แมว';
@@ -120,8 +135,8 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
     return (
       <div
         key={pet.id ? `doc-pet-${pet.id}-${displayIndex}` : `doc-pet-${displayIndex}`}
-        className={`border-t border-slate-300 first:border-t-0 first:mt-0 first:pt-0 ${
-          compact ? 'mt-1 pt-0.5 text-[11.5px] leading-snug' : 'mt-3.5 pt-2 text-[13.5px] leading-relaxed'
+        className={`border-t border-slate-300 first:border-t-0 first:mt-1 first:pt-0 leading-relaxed ${
+          isCompact ? 'mt-1 pt-0.5' : isSpacious ? 'mt-3.5 pt-2' : 'mt-2 pt-1'
         }`}
       >
         {/* Line 1: Pet Index, Species, Name, Breed */}
@@ -129,90 +144,90 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
           <span className="font-bold text-slate-900">
             ประวัติสัตว์ตัวที่ {thaiIdx}
           </span>
-          <span className="ml-1.5 font-medium">ชนิดสัตว์</span>
-          {renderCheckbox(isDog, 'สุนัข', compact)}
-          {renderCheckbox(isCat, 'แมว', compact)}
+          <span className="ml-2 font-medium">ชนิดสัตว์</span>
+          {renderCheckbox(isDog, 'สุนัข')}
+          {renderCheckbox(isCat, 'แมว')}
 
           <span className="ml-1 font-medium">ชื่อสัตว์</span>
-          {renderFilledLine(pet.name, '................................', compact ? 'min-w-[80px]' : 'min-w-[110px]')}
+          {renderFilledLine(pet.name, '................................', 'min-w-[110px]')}
 
-          <span className="ml-1.5 font-medium">สายพันธุ์</span>
-          {renderFilledLine(pet.breed, '................................', compact ? 'min-w-[80px]' : 'min-w-[110px]')}
+          <span className="ml-2 font-medium">สายพันธุ์</span>
+          {renderFilledLine(pet.breed, '................................', 'min-w-[110px]')}
         </div>
 
         {/* Line 2: Gender, Color, Markings, DOB, Age */}
-        <div className="flex flex-wrap items-baseline gap-x-1 mt-0.5">
+        <div className={`flex flex-wrap items-baseline gap-x-1 ${isCompact ? 'mt-0.5' : isSpacious ? 'mt-1.5' : 'mt-1'}`}>
           <span className="font-medium">เพศ</span>
-          {renderCheckbox(isMale, 'ผู้', compact)}
-          {renderCheckbox(isFemale, 'เมีย', compact)}
+          {renderCheckbox(isMale, 'ผู้')}
+          {renderCheckbox(isFemale, 'เมีย')}
 
           <span className="ml-1 font-medium">สี</span>
-          {renderFilledLine(pet.color, '....................', compact ? 'min-w-[55px]' : 'min-w-[70px]')}
+          {renderFilledLine(pet.color, '....................', 'min-w-[70px]')}
 
-          <span className="ml-1.5 font-medium">ลักษณะ / ตำหนิ</span>
-          {renderFilledLine(pet.marking, '....................................', compact ? 'min-w-[90px]' : 'min-w-[120px]')}
+          <span className="ml-2 font-medium">ลักษณะ / ตำหนิ</span>
+          {renderFilledLine(pet.marking, '....................................', 'min-w-[120px]')}
 
-          <span className="ml-1.5 font-medium">วันเกิด</span>
-          {renderFilledLine(pet.birthDate, '....................', compact ? 'min-w-[70px]' : 'min-w-[85px]')}
+          <span className="ml-2 font-medium">วันเดือนปีเกิด</span>
+          {renderFilledLine(pet.birthDate, '....................', 'min-w-[85px]')}
 
-          <span className="ml-1 font-medium">อายุ</span>
-          {renderFilledLine(pet.ageYears, '......', 'min-w-[28px] text-center')}
+          <span className="ml-2 font-medium">อายุ</span>
+          {renderFilledLine(pet.ageYears, '......', 'min-w-[32px] text-center')}
           <span>(ปี)</span>
         </div>
 
         {/* Line 3: Rabies Vaccine header & timing checkbox */}
-        <div className="flex flex-wrap items-baseline gap-x-1 mt-0.5">
+        <div className={`flex flex-wrap items-baseline gap-x-1 ${isCompact ? 'mt-0.5' : isSpacious ? 'mt-1.5' : 'mt-1'}`}>
           <span className="font-medium">การฉีดวัคซีนป้องกันโรคพิษสุนัขบ้า</span>
-          <span className="text-slate-500 text-[11px]">(ไม่เกิน {formatNum('1')} ปี ณ วันขึ้นทะเบียน)</span>
-          <span className="ml-1.5">
-            {renderCheckbox(isVaccinatedBefore, 'ฉีดมาแล้ว', compact)}
-            {renderCheckbox(isVaccinatedToday, 'ฉีดวันที่ขึ้นทะเบียน', compact)}
+          <span className="text-slate-600 text-[0.88em]">(ต้องไม่เกิน {formatNum('1')} ปี ณ วันขึ้นทะเบียน)</span>
+          <span className="ml-2">
+            {renderCheckbox(isVaccinatedBefore, 'ฉีดมาแล้ว')}
+            {renderCheckbox(isVaccinatedToday, 'ฉีดวันที่ขึ้นทะเบียน')}
           </span>
         </div>
 
         {/* Line 4: Vaccination info */}
         <div className="flex flex-wrap items-baseline gap-x-1 mt-0.5">
           <span className="font-medium">วันที่ฉีด</span>
-          {renderFilledLine(pet.rabiesVaccine?.vaccinatedDate, '....................', compact ? 'min-w-[65px]' : 'min-w-[80px]')}
+          {renderFilledLine(pet.rabiesVaccine?.vaccinatedDate, '....................', 'min-w-[80px]')}
 
-          <span className="ml-1.5 font-medium">ชื่อวัคซีน</span>
-          {renderFilledLine(pet.rabiesVaccine?.vaccineName, '..................................', compact ? 'min-w-[80px]' : 'min-w-[100px]')}
+          <span className="ml-2 font-medium">ชื่อวัคซีน</span>
+          {renderFilledLine(pet.rabiesVaccine?.vaccineName, '..................................', 'min-w-[100px]')}
 
-          <span className="ml-1.5 font-medium">ชุดที่ผลิต</span>
-          {renderFilledLine(pet.rabiesVaccine?.lotNumber, '......................', compact ? 'min-w-[60px]' : 'min-w-[75px]')}
+          <span className="ml-2 font-medium">ชุดที่ผลิต</span>
+          {renderFilledLine(pet.rabiesVaccine?.lotNumber, '......................', 'min-w-[75px]')}
 
-          <span className="ml-1.5 font-medium">วันหมดอายุ</span>
-          {renderFilledLine(pet.rabiesVaccine?.expirationDate, '....................', compact ? 'min-w-[65px]' : 'min-w-[80px]')}
+          <span className="ml-2 font-medium">วันหมดอายุ</span>
+          {renderFilledLine(pet.rabiesVaccine?.expirationDate, '....................', 'min-w-[80px]')}
         </div>
 
         {/* Line 5: Vaccinator & Doctor Role */}
         <div className="flex flex-wrap items-baseline gap-x-1 mt-0.5">
           <span className="font-medium">ชื่อผู้ฉีด</span>
-          {renderFilledLine(pet.rabiesVaccine?.doctorName, '................................................', compact ? 'min-w-[100px]' : 'min-w-[130px]')}
+          {renderFilledLine(pet.rabiesVaccine?.doctorName, '................................................', 'min-w-[130px]')}
 
-          <span className="ml-1.5">
-            {renderCheckbox(isVet, 'สัตวแพทย์ ตำแหน่ง/เลขใบอนุญาต', compact)}
+          <span className="ml-2">
+            {renderCheckbox(isVet, 'สัตวแพทย์ ตำแหน่ง / เลขที่ใบอนุญาต')}
           </span>
-          {isVet && renderFilledLine(pet.rabiesVaccine?.licenseNo, '........................................', compact ? 'min-w-[90px]' : 'min-w-[110px]')}
+          {isVet && renderFilledLine(pet.rabiesVaccine?.licenseNo, '........................................', 'min-w-[110px]')}
         </div>
 
         {/* Volunteer Vet Role row if volunteer or general */}
-        <div className="flex flex-wrap items-baseline gap-x-1 mt-0.5 pl-3">
-          {renderCheckbox(isVolunteer, 'อาสาปศุสัตว์ สัตวแพทย์ผู้รับผิดชอบชื่อ', compact)}
-          {renderFilledLine(pet.rabiesVaccine?.supervisorVetName, '....................................................................', compact ? 'min-w-[140px]' : 'min-w-[180px]')}
+        <div className="flex flex-wrap items-baseline gap-x-1 mt-0.5 pl-4">
+          {renderCheckbox(isVolunteer, 'อาสาปศุสัตว์ สัตวแพทย์ผู้รับผิดชอบชื่อ')}
+          {renderFilledLine(pet.rabiesVaccine?.supervisorVetName, '....................................................................', 'min-w-[180px]')}
         </div>
 
         {/* Line 6: Clinic / Hospital */}
         <div className="flex flex-wrap items-baseline gap-x-1 mt-0.5">
-          <span className="font-medium">หน่วยงาน/สถานพยาบาลสัตว์</span>
-          {renderFilledLine(pet.rabiesVaccine?.clinicNameAndAddress, '................................................................................................................................................', 'min-w-[220px] flex-1')}
+          <span className="font-medium">ที่หน่วยงานหรือสถานพยาบาลสัตว์ชื่อ/ที่อยู่</span>
+          {renderFilledLine(pet.rabiesVaccine?.clinicNameAndAddress, '................................................................................................................................................', 'min-w-[300px] flex-1')}
         </div>
 
         {/* Line 7: Sterilization */}
-        <div className="flex flex-wrap items-baseline gap-x-1 mt-0.5">
-          <span className="font-medium mr-1.5">การผ่าตัดทำหมัน:</span>
-          {renderCheckbox(isNotSterilized, 'ไม่ได้ผ่าตัดทำหมัน', compact)}
-          {renderCheckbox(isSterilized, 'ผ่าตัดทำหมัน', compact)}
+        <div className={`flex flex-wrap items-baseline gap-x-1 ${isCompact ? 'mt-0.5' : isSpacious ? 'mt-1.5' : 'mt-1'}`}>
+          <span className="font-medium mr-2">การผ่าตัดทำหมัน</span>
+          {renderCheckbox(isNotSterilized, 'ไม่ได้ผ่าตัดทำหมัน')}
+          {renderCheckbox(isSterilized, 'ผ่าตัดทำหมัน')}
         </div>
       </div>
     );
@@ -221,68 +236,21 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   // Signature Block
   const renderSignatureBlock = (compact: boolean = false) => {
     const ownerFullName = `${formData.owner.prefix}${formData.owner.firstName} ${formData.owner.lastName}`.trim();
-
-    if (compact) {
-      return (
-        <div className="mt-1 pt-1 border-t border-slate-300 text-[11.5px]">
-          <div className="flex justify-between items-end gap-2">
-            <div className="text-[10px] text-slate-400 select-none pb-1">
-              * รับรองข้อมูลว่าเป็นความจริงทุกประการ
-            </div>
-
-            <div className="flex items-center gap-6">
-              {/* Owner Sign */}
-              <div className="w-56 text-center">
-                <div className="flex items-baseline justify-center">
-                  <span>ลงชื่อ</span>
-                  <span className="w-32 border-b border-dotted border-slate-700 mx-1 text-center font-medium inline-block min-h-[1.3em]">
-                    {signatureMode === 'blank' ? (
-                      <span className="inline-block w-full text-transparent select-none">&nbsp;</span>
-                    ) : signatureMode === 'dots' ? (
-                      <span className="text-slate-400 select-none">..............................</span>
-                    ) : (
-                      renderFilledLine(formData.ownerSignatureName || ownerFullName, '..............................', 'w-full')
-                    )}
-                  </span>
-                  <span>เจ้าของสัตว์</span>
-                </div>
-                <div className="mt-0.5 text-slate-800 text-[11px]">
-                  ( <span className={inkClass}>{signatureMode === 'dots' ? '..........................................' : (ownerFullName || '..........................................')}</span> )
-                </div>
-              </div>
-
-              {/* Officer Sign */}
-              <div className="w-56 text-center">
-                <div className="flex items-baseline justify-center">
-                  <span>ลงชื่อ</span>
-                  <span className="w-32 border-b border-dotted border-slate-700 mx-1 text-center font-medium inline-block min-h-[1.3em]">
-                    {signatureMode === 'blank' ? (
-                      <span className="inline-block w-full text-transparent select-none">&nbsp;</span>
-                    ) : signatureMode === 'dots' ? (
-                      <span className="text-slate-400 select-none">..............................</span>
-                    ) : (
-                      renderFilledLine(formData.officerSignatureName, '..............................', 'w-full')
-                    )}
-                  </span>
-                  <span>เจ้าหน้าที่</span>
-                </div>
-                <div className="mt-0.5 text-slate-800 text-[11px]">
-                  ( <span className={inkClass}>{signatureMode === 'dots' ? '..........................................' : (formData.officerSignatureName || '..........................................')}</span> )
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
+    const isCompact = spacingDensity === 'compact' || compact;
+    const isSpacious = spacingDensity === 'spacious';
     return (
-      <div className="flex justify-between items-start text-[13px] mt-4 pt-2">
-        <div className="w-1/3 text-xs text-slate-400 select-none">
+      <div className={`flex justify-between items-start ${
+        isCompact ? 'mt-2 pt-1 border-t border-slate-300' :
+        isSpacious ? 'mt-5 pt-3 border-t border-slate-300' :
+        'mt-3.5 pt-2 border-t border-slate-300'
+      }`}>
+        <div className="w-1/3 text-[0.85em] text-slate-400 select-none">
           * รับรองข้อมูลว่าเป็นความจริงทุกประการ
         </div>
 
-        <div className="w-2/3 flex flex-col items-end space-y-4">
+        <div className={`w-2/3 flex flex-col items-end ${
+          isCompact ? 'space-y-1' : isSpacious ? 'space-y-4' : 'space-y-2.5'
+        }`}>
           {/* Owner Sign */}
           <div className="w-72 text-center">
             <div className="flex items-baseline justify-center">
@@ -298,7 +266,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
               </span>
               <span>เจ้าของสัตว์</span>
             </div>
-            <div className="mt-0.5 text-slate-800 text-xs">
+            <div className="mt-0.5 text-slate-800 text-[0.88em]">
               ( <span className={inkClass}>{signatureMode === 'dots' ? '..................................................' : (ownerFullName || '..................................................')}</span> )
             </div>
           </div>
@@ -318,7 +286,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
               </span>
               <span>เจ้าหน้าที่ขึ้นทะเบียน</span>
             </div>
-            <div className="mt-0.5 text-slate-800 text-xs">
+            <div className="mt-0.5 text-slate-800 text-[0.88em]">
               ( <span className={inkClass}>{signatureMode === 'dots' ? '..................................................' : (formData.officerSignatureName || '..................................................')}</span> )
             </div>
           </div>
@@ -329,16 +297,22 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
   // Header of document (Section 1 and Section 2)
   const renderHeaderAndOwnerSection = (compact: boolean = false) => {
+    const isCompact = spacingDensity === 'compact' || compact;
+    const isSpacious = spacingDensity === 'spacious';
     return (
       <>
         {/* Document Header */}
-        <div className={`gov-doc-title text-center font-bold tracking-wide text-slate-900 ${compact ? 'text-[17px] mb-0.5' : 'text-[22px] mb-2'}`}>
+        <div className={`text-center font-bold tracking-wide text-slate-900 ${
+          isCompact ? 'text-[1.35em] mb-1' : isSpacious ? 'text-[1.55em] mb-3' : 'text-[1.45em] mb-2'
+        }`}>
           แบบคำขอขึ้นทะเบียนสุนัข-แมว
         </div>
 
         {/* Place and Date (Right aligned) */}
-        <div className={`flex justify-end ${compact ? 'text-[11.5px] mb-0.5' : 'text-[13.5px] mb-3'}`}>
-          <div className={`${compact ? 'w-64 space-y-0' : 'w-72 space-y-0.5'}`}>
+        <div className={`flex justify-end ${
+          isCompact ? 'mb-1 text-[0.95em]' : isSpacious ? 'mb-3.5 text-[1em]' : 'mb-2 text-[0.95em]'
+        }`}>
+          <div className="w-72 space-y-0.5">
             <div className="flex items-baseline">
               <span className="font-medium">เขียนที่</span>
               <span className="flex-1 ml-1">
@@ -347,171 +321,144 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
             </div>
             <div className="flex items-baseline">
               <span className="font-medium">วันที่</span>
-              <span className="w-10 text-center mx-0.5">
-                {renderFilledLine(formData.day, '.........', 'w-full')}
+              <span className="w-12 text-center mx-1">
+                {renderFilledLine(formData.day, '...........', 'w-full')}
               </span>
               <span className="font-medium">เดือน</span>
-              <span className="w-20 text-center mx-0.5">
-                {renderFilledLine(formData.month, '....................', 'w-full')}
+              <span className="w-24 text-center mx-1">
+                {renderFilledLine(formData.month, '......................', 'w-full')}
               </span>
               <span className="font-medium">พ.ศ.</span>
-              <span className="w-14 text-center ml-0.5">
-                {renderFilledLine(formData.year, '..............', 'w-full')}
+              <span className="w-16 text-center ml-1">
+                {renderFilledLine(formData.year, '................', 'w-full')}
               </span>
             </div>
           </div>
         </div>
 
         {/* ๑. ประวัติเจ้าของ */}
-        <div className={compact ? 'mt-0.5' : 'mt-2'}>
-          <div className={`gov-section-title font-bold text-slate-900 ${compact ? 'text-[12.5px] mb-0.5' : 'text-[15.5px] mb-1'}`}>
+        <div className={isCompact ? 'mt-0.5' : isSpacious ? 'mt-3' : 'mt-1.5'}>
+          <div className={`font-bold text-slate-900 ${
+            isCompact ? 'text-[1.05em] mb-0.5' : isSpacious ? 'text-[1.15em] mb-1.5' : 'text-[1.1em] mb-1'
+          }`}>
             {formatNum('1')}. ประวัติเจ้าของ
           </div>
 
-          <div className={`flex flex-wrap items-baseline gap-x-1 ${compact ? 'pl-3 text-[11.5px]' : 'pl-4 text-[13px]'}`}>
+          <div className="flex flex-wrap items-baseline gap-x-1 pl-4">
             <span className="font-medium">นาย/นาง/นางสาว</span>
             {renderFilledLine(
               `${formData.owner.prefix ? `${formData.owner.prefix} ` : ''}${formData.owner.firstName}`,
               '..........................................',
-              compact ? 'min-w-[100px]' : 'min-w-[130px]'
+              'min-w-[130px]'
             )}
-            <span className="ml-1.5 font-medium">สกุล</span>
-            {renderFilledLine(formData.owner.lastName, '............................................', compact ? 'min-w-[100px]' : 'min-w-[130px]')}
-            <span className={`text-slate-500 ml-1.5 ${compact ? 'text-[10.5px]' : 'text-[12px]'}`}>(กรุณาเขียนตัวบรรจง)</span>
+            <span className="ml-2 font-medium">สกุล</span>
+            {renderFilledLine(formData.owner.lastName, '............................................', 'min-w-[130px]')}
+            <span className="text-[12px] text-slate-500 ml-2">(กรุณาเขียนตัวบรรจง)</span>
           </div>
 
-          <div className={`flex items-center mt-0.5 ${compact ? 'pl-3 text-[11.5px]' : 'pl-4 text-[13px]'}`}>
+          <div className="flex items-center pl-4 mt-0.5">
             <span className="font-medium">เลขหมายประจำตัวประชาชน</span>
-            {renderIdBoxes(formData.owner.citizenId, compact)}
+            {renderIdBoxes(formData.owner.citizenId)}
           </div>
 
-          <div className={`flex flex-wrap items-baseline gap-x-1 mt-0.5 ${compact ? 'pl-3 text-[11.5px]' : 'pl-4 text-[13px]'}`}>
+          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-0.5">
             <span className="text-slate-800">(ที่อยู่ตามบัตรประจำตัวประชาชน)</span>
             <span className="font-medium ml-1">บ้านเลขที่</span>
-            {renderFilledLine(formData.owner.idCardAddress.houseNo, '...................', 'min-w-[55px]')}
+            {renderFilledLine(formData.owner.idCardAddress.houseNo, '...................', 'min-w-[65px]')}
             <span className="ml-1 font-medium">หมู่ที่</span>
-            {renderFilledLine(formData.owner.idCardAddress.moo, '.............', 'min-w-[35px]')}
+            {renderFilledLine(formData.owner.idCardAddress.moo, '.............', 'min-w-[40px]')}
             <span className="ml-1 font-medium">หมู่บ้าน/อาคาร</span>
-            {renderFilledLine(formData.owner.idCardAddress.villageBuilding, '....................................', 'min-w-[100px] flex-1')}
+            {renderFilledLine(formData.owner.idCardAddress.villageBuilding, '....................................', 'min-w-[120px] flex-1')}
           </div>
 
-          <div className={`flex flex-wrap items-baseline gap-x-1 mt-0.5 ${compact ? 'pl-3 text-[11.5px]' : 'pl-4 text-[13px]'}`}>
+          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-0.5">
             <span className="font-medium">ซอย/ถนน</span>
-            {renderFilledLine(formData.owner.idCardAddress.soiRoad, '.........................................', 'min-w-[90px]')}
+            {renderFilledLine(formData.owner.idCardAddress.soiRoad, '.........................................', 'min-w-[100px]')}
             <span className="ml-1 font-medium">แขวง/ตำบล</span>
-            {renderFilledLine(formData.owner.idCardAddress.subdistrict, '........................................', 'min-w-[90px]')}
+            {renderFilledLine(formData.owner.idCardAddress.subdistrict, '........................................', 'min-w-[100px]')}
             <span className="ml-1 font-medium">เขต/อำเภอ</span>
-            {renderFilledLine(formData.owner.idCardAddress.district, '.......................................', 'min-w-[90px] flex-1')}
+            {renderFilledLine(formData.owner.idCardAddress.district, '.......................................', 'min-w-[100px] flex-1')}
           </div>
 
-          <div className={`flex flex-wrap items-baseline gap-x-1 mt-0.5 ${compact ? 'pl-3 text-[11.5px]' : 'pl-4 text-[13px]'}`}>
+          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-0.5">
             <span className="font-medium">จังหวัด</span>
-            {renderFilledLine(formData.owner.idCardAddress.province, '.......................................', 'min-w-[100px]')}
+            {renderFilledLine(formData.owner.idCardAddress.province, '.......................................', 'min-w-[120px]')}
             <span className="ml-1 font-medium">รหัสไปรษณีย์</span>
-            {renderFilledLine(formData.owner.idCardAddress.postalCode, '....................................', 'min-w-[70px]')}
+            {renderFilledLine(formData.owner.idCardAddress.postalCode, '....................................', 'min-w-[80px]')}
             <span className="ml-1 font-medium">โทรศัพท์</span>
-            {renderFilledLine(formData.owner.idCardAddress.telephone, '....................................................', 'min-w-[90px] flex-1')}
+            {renderFilledLine(formData.owner.idCardAddress.telephone, '....................................................', 'min-w-[110px] flex-1')}
           </div>
         </div>
 
         {/* ๒. ข้อมูลด้านสัตว์เลี้ยง */}
-        <div className={compact ? 'mt-0.5' : 'mt-3'}>
-          <div className={`gov-section-title font-bold text-slate-900 ${compact ? 'text-[12.5px] mb-0.5' : 'text-[15.5px] mb-0.5'}`}>
+        <div className={isCompact ? 'mt-1' : isSpacious ? 'mt-3.5' : 'mt-2'}>
+          <div className={`font-bold text-slate-900 ${
+            isCompact ? 'text-[1.05em] mb-0.5' : isSpacious ? 'text-[1.15em] mb-1.5' : 'text-[1.1em] mb-1'
+          }`}>
             {formatNum('2')}. ข้อมูลด้านสัตว์เลี้ยง
           </div>
+          <div className="text-slate-800 pl-4 text-[13px]">
+            จำนวนสัตว์ที่ขอขึ้นทะเบียนสุนัข-แมว ดังนี้ <span className="text-slate-500">(โปรดกรอกรายละเอียดให้ครบถ้วน)</span>
+          </div>
 
-          {compact ? (
-            /* Single-line compact pet statistics for 1-page fit */
-            <div className="flex flex-wrap items-baseline gap-x-1.5 pl-3 text-[11.5px]">
-              <span>จำนวนสัตว์ที่ขอขึ้นทะเบียน:</span>
-              <span className="font-medium">สุนัข ผู้</span>
-              <span className="w-8 text-center">
-                {renderFilledLine(formData.petCounts.dogMale > 0 ? String(formData.petCounts.dogMale) : (formData.petCounts.dogMale === 0 ? '0' : ''), '....', 'w-full')}
+          <div className="pl-8 mt-0.5 space-y-0.5">
+            <div className="flex items-baseline">
+              <span className="w-12 font-medium">สุนัข</span>
+              <span className="font-medium">เพศผู้ จำนวน</span>
+              <span className="w-16 text-center mx-1">
+                {renderFilledLine(formData.petCounts.dogMale > 0 ? String(formData.petCounts.dogMale) : (formData.petCounts.dogMale === 0 ? '0' : ''), '................', 'w-full')}
               </span>
-              <span>ตัว</span>
-              <span className="font-medium ml-1">เมีย</span>
-              <span className="w-8 text-center">
-                {renderFilledLine(formData.petCounts.dogFemale > 0 ? String(formData.petCounts.dogFemale) : (formData.petCounts.dogFemale === 0 ? '0' : ''), '....', 'w-full')}
-              </span>
-              <span>ตัว</span>
-              <span className="text-slate-300 mx-1">|</span>
-              <span className="font-medium">แมว ผู้</span>
-              <span className="w-8 text-center">
-                {renderFilledLine(formData.petCounts.catMale > 0 ? String(formData.petCounts.catMale) : (formData.petCounts.catMale === 0 ? '0' : ''), '....', 'w-full')}
-              </span>
-              <span>ตัว</span>
-              <span className="font-medium ml-1">เมีย</span>
-              <span className="w-8 text-center">
-                {renderFilledLine(formData.petCounts.catFemale > 0 ? String(formData.petCounts.catFemale) : (formData.petCounts.catFemale === 0 ? '0' : ''), '....', 'w-full')}
+              <span className="mr-6">ตัว</span>
+
+              <span className="font-medium">เพศเมีย จำนวน</span>
+              <span className="w-16 text-center mx-1">
+                {renderFilledLine(formData.petCounts.dogFemale > 0 ? String(formData.petCounts.dogFemale) : (formData.petCounts.dogFemale === 0 ? '0' : ''), '...............', 'w-full')}
               </span>
               <span>ตัว</span>
             </div>
-          ) : (
-            <>
-              <div className="text-slate-800 pl-4 text-[13px]">
-                จำนวนสัตว์ที่ขอขึ้นทะเบียนสุนัข-แมว ดังนี้ <span className="text-slate-500">(โปรดกรอกรายละเอียดให้ครบถ้วน)</span>
-              </div>
 
-              <div className="pl-8 mt-0.5 space-y-0.5">
-                <div className="flex items-baseline">
-                  <span className="w-12 font-medium">สุนัข</span>
-                  <span className="font-medium">เพศผู้ จำนวน</span>
-                  <span className="w-16 text-center mx-1">
-                    {renderFilledLine(formData.petCounts.dogMale > 0 ? String(formData.petCounts.dogMale) : (formData.petCounts.dogMale === 0 ? '0' : ''), '................', 'w-full')}
-                  </span>
-                  <span className="mr-6">ตัว</span>
+            <div className="flex items-baseline">
+              <span className="w-12 font-medium">แมว</span>
+              <span className="font-medium">เพศผู้ จำนวน</span>
+              <span className="w-16 text-center mx-1">
+                {renderFilledLine(formData.petCounts.catMale > 0 ? String(formData.petCounts.catMale) : (formData.petCounts.catMale === 0 ? '0' : ''), '................', 'w-full')}
+              </span>
+              <span className="mr-6">ตัว</span>
 
-                  <span className="font-medium">เพศเมีย จำนวน</span>
-                  <span className="w-16 text-center mx-1">
-                    {renderFilledLine(formData.petCounts.dogFemale > 0 ? String(formData.petCounts.dogFemale) : (formData.petCounts.dogFemale === 0 ? '0' : ''), '...............', 'w-full')}
-                  </span>
-                  <span>ตัว</span>
-                </div>
+              <span className="font-medium">เพศเมีย จำนวน</span>
+              <span className="w-16 text-center mx-1">
+                {renderFilledLine(formData.petCounts.catFemale > 0 ? String(formData.petCounts.catFemale) : (formData.petCounts.catFemale === 0 ? '0' : ''), '...............', 'w-full')}
+              </span>
+              <span>ตัว</span>
+            </div>
+          </div>
 
-                <div className="flex items-baseline">
-                  <span className="w-12 font-medium">แมว</span>
-                  <span className="font-medium">เพศผู้ จำนวน</span>
-                  <span className="w-16 text-center mx-1">
-                    {renderFilledLine(formData.petCounts.catMale > 0 ? String(formData.petCounts.catMale) : (formData.petCounts.catMale === 0 ? '0' : ''), '................', 'w-full')}
-                  </span>
-                  <span className="mr-6">ตัว</span>
-
-                  <span className="font-medium">เพศเมีย จำนวน</span>
-                  <span className="w-16 text-center mx-1">
-                    {renderFilledLine(formData.petCounts.catFemale > 0 ? String(formData.petCounts.catFemale) : (formData.petCounts.catFemale === 0 ? '0' : ''), '...............', 'w-full')}
-                  </span>
-                  <span>ตัว</span>
-                </div>
-              </div>
-            </>
-          )}
-
-          <div className={`flex flex-wrap items-baseline gap-x-1 mt-0.5 ${compact ? 'pl-3 text-[11.5px]' : 'pl-4 text-[13px]'}`}>
+          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-0.5">
             <span className="text-slate-800">(ที่อยู่ที่เลี้ยงสัตว์ปัจจุบัน)</span>
             <span className="font-medium ml-1">บ้านเลขที่</span>
-            {renderFilledLine(formData.currentPetAddress.houseNo, '....................', 'min-w-[55px]')}
+            {renderFilledLine(formData.currentPetAddress.houseNo, '....................', 'min-w-[65px]')}
             <span className="ml-1 font-medium">หมู่ที่</span>
-            {renderFilledLine(formData.currentPetAddress.moo, '.............', 'min-w-[35px]')}
+            {renderFilledLine(formData.currentPetAddress.moo, '.............', 'min-w-[40px]')}
             <span className="ml-1 font-medium">หมู่บ้าน/อาคาร</span>
-            {renderFilledLine(formData.currentPetAddress.villageBuilding, '...................................................', 'min-w-[100px] flex-1')}
+            {renderFilledLine(formData.currentPetAddress.villageBuilding, '...................................................', 'min-w-[120px] flex-1')}
           </div>
 
-          <div className={`flex flex-wrap items-baseline gap-x-1 mt-0.5 ${compact ? 'pl-3 text-[11.5px]' : 'pl-4 text-[13px]'}`}>
+          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-0.5">
             <span className="font-medium">ซอย/ถนน</span>
-            {renderFilledLine(formData.currentPetAddress.soiRoad, '.........................................', 'min-w-[90px]')}
+            {renderFilledLine(formData.currentPetAddress.soiRoad, '.........................................', 'min-w-[100px]')}
             <span className="ml-1 font-medium">แขวง/ตำบล</span>
-            {renderFilledLine(formData.currentPetAddress.subdistrict, '.........................................', 'min-w-[90px]')}
+            {renderFilledLine(formData.currentPetAddress.subdistrict, '.........................................', 'min-w-[100px]')}
             <span className="ml-1 font-medium">เขต/อำเภอ</span>
-            {renderFilledLine(formData.currentPetAddress.district, '.....................................', 'min-w-[90px] flex-1')}
+            {renderFilledLine(formData.currentPetAddress.district, '.....................................', 'min-w-[100px] flex-1')}
           </div>
 
-          <div className={`flex flex-wrap items-baseline gap-x-1 mt-0.5 ${compact ? 'pl-3 text-[11.5px]' : 'pl-4 text-[13px]'}`}>
+          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-0.5">
             <span className="font-medium">จังหวัด</span>
-            {renderFilledLine(formData.currentPetAddress.province, '......................................', 'min-w-[100px]')}
+            {renderFilledLine(formData.currentPetAddress.province, '......................................', 'min-w-[120px]')}
             <span className="ml-1 font-medium">รหัสไปรษณีย์</span>
-            {renderFilledLine(formData.currentPetAddress.postalCode, '........................................', 'min-w-[70px]')}
+            {renderFilledLine(formData.currentPetAddress.postalCode, '........................................', 'min-w-[80px]')}
             <span className="ml-1 font-medium">โทรศัพท์</span>
-            {renderFilledLine(formData.currentPetAddress.telephone, '.................................................', 'min-w-[90px] flex-1')}
+            {renderFilledLine(formData.currentPetAddress.telephone, '.................................................', 'min-w-[110px] flex-1')}
           </div>
         </div>
       </>
@@ -519,11 +466,16 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   };
 
   const handlePrint = () => {
+    setIsPrinting(true);
     try {
       window.focus();
-      window.print();
+      setTimeout(() => {
+        window.print();
+        setIsPrinting(false);
+      }, 150);
     } catch (err) {
       console.error('Print trigger error:', err);
+      setIsPrinting(false);
     }
   };
 
@@ -860,6 +812,124 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
           </div>
         </div>
 
+        {/* ROW 4.5: ปรับแต่งขนาดตัวอักษร & จัดระยะหน้ากระดาษ (ปรับแต่งเองได้) */}
+        <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          {/* ซ้าย: ขนาดตัวอักษร */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-slate-800 flex items-center gap-1.5">
+              <Type className="w-3.5 h-3.5 text-indigo-600" />
+              <span>ขนาดตัวอักษร:</span>
+            </span>
+
+            {/* Stepper A- / A+ */}
+            <div className="inline-flex items-center bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs">
+              <button
+                onClick={() => setFontSize((s) => Math.max(11, Math.round((s - 0.5) * 10) / 10))}
+                className="px-2 py-0.5 text-slate-700 hover:bg-slate-100 rounded font-bold cursor-pointer transition active:scale-95"
+                title="ลดขนาดตัวอักษร (A-)"
+              >
+                A-
+              </button>
+              <span className="px-2 font-mono font-bold text-indigo-700 min-w-[50px] text-center">
+                {fontSize} pt
+              </span>
+              <button
+                onClick={() => setFontSize((s) => Math.min(18, Math.round((s + 0.5) * 10) / 10))}
+                className="px-2 py-0.5 text-slate-700 hover:bg-slate-100 rounded font-bold cursor-pointer transition active:scale-95"
+                title="เพิ่มขนาดตัวอักษร (A+)"
+              >
+                A+
+              </button>
+            </div>
+
+            {/* Presets */}
+            <div className="inline-flex items-center bg-white border border-slate-200 p-0.5 rounded-lg gap-0.5 shadow-2xs">
+              {[
+                { label: 'เล็ก', size: 12 },
+                { label: 'กะทัดรัด (แนะนำ)', size: 13.5 },
+                { label: 'มาตรฐาน', size: 14.5 },
+                { label: 'ใหญ่', size: 16 },
+              ].map((p) => (
+                <button
+                  key={p.size}
+                  onClick={() => setFontSize(p.size)}
+                  className={`px-2 py-0.5 rounded transition cursor-pointer text-[11px] ${
+                    fontSize === p.size
+                      ? 'bg-indigo-600 text-white font-bold shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* ขวา: ระยะจัดหน้า (Spacing) & ระยะขอบ (Margin) & รีเซ็ต */}
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {/* ระยะจัดหน้า */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-600 font-medium flex items-center gap-1">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+                <span>ระยะจัดหน้า:</span>
+              </span>
+              <div className="inline-flex items-center bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs gap-0.5">
+                {[
+                  { id: 'compact', label: 'กะทัดรัด (๑ หน้า)' },
+                  { id: 'normal', label: 'ปกติ' },
+                  { id: 'spacious', label: 'โปร่ง' },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => setSpacingDensity(s.id as any)}
+                    className={`px-2 py-0.5 rounded transition cursor-pointer text-[11px] ${
+                      spacingDensity === s.id
+                        ? 'bg-indigo-600 text-white font-bold shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* ระยะขอบกระดาษ */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-600 font-medium">ขอบกระดาษ:</span>
+              <div className="inline-flex items-center bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs gap-0.5">
+                {[
+                  { id: 'narrow', label: 'แคบ' },
+                  { id: 'normal', label: 'ปกติ' },
+                  { id: 'wide', label: 'กว้าง' },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => setMarginPreset(m.id as any)}
+                    className={`px-2 py-0.5 rounded transition cursor-pointer text-[11px] ${
+                      marginPreset === m.id
+                        ? 'bg-slate-800 text-white font-bold shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* คืนค่าแนะนำ */}
+            <button
+              onClick={handleResetLayout}
+              className="flex items-center gap-1 px-2 py-1 text-slate-500 hover:text-slate-800 hover:bg-slate-200/50 rounded-lg transition text-[11px] cursor-pointer"
+              title="คืนค่าขนาดตัวอักษรและระยะจัดหน้าเป็นค่ามาตรฐานแนะนำ"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>คืนค่าแนะนำ</span>
+            </button>
+          </div>
+        </div>
+
         {/* ROW 5: Zoom & Action Buttons */}
         <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
           {/* Zoom */}
@@ -918,11 +988,16 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-4 py-2 bg-slate-950 hover:bg-slate-900 active:scale-95 text-white text-xs font-bold rounded-xl shadow-xs transition cursor-pointer"
+              disabled={isPrinting}
+              className="flex items-center gap-1.5 px-4 py-2 bg-slate-950 hover:bg-slate-900 disabled:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
               title="พิมพ์เอกสาร A4 หรือบันทึกเป็น PDF (หรือกด Ctrl+P)"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>พิมพ์ (Print / PDF)</span>
+              {isPrinting ? (
+                <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <Printer className="w-3.5 h-3.5" />
+              )}
+              <span>{isPrinting ? 'กำลังเตรียมพิมพ์...' : 'พิมพ์ (Print / PDF)'}</span>
             </button>
           </div>
         </div>
@@ -936,13 +1011,35 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
         >
           {pages.map((pageInfo) => {
             const isSinglePageFit = pages.length === 1 && (pageInfo.pets.length === 1 || totalPets === 1);
+
+            const paddingClass =
+              marginPreset === 'narrow'
+                ? 'p-[8mm_10mm_6mm_10mm]'
+                : marginPreset === 'wide'
+                ? 'p-[16mm_18mm_14mm_18mm]'
+                : isSinglePageFit
+                ? 'p-[8mm_13mm_6mm_13mm]'
+                : 'p-[12mm_15mm_10mm_15mm]';
+
+            const printPadding =
+              marginPreset === 'narrow'
+                ? '6mm 10mm 6mm 10mm'
+                : marginPreset === 'wide'
+                ? '14mm 16mm 12mm 16mm'
+                : '8mm 12mm 8mm 12mm';
+
             return (
               <div
                 key={`print-page-${pageInfo.pageNumber}`}
-                className={`print-page w-[210mm] min-h-[297mm] bg-white text-black shadow-xl border border-slate-200 rounded-sm relative font-sarabun leading-normal selection:bg-blue-100 print:border-none print:shadow-none print:rounded-none print:m-0 print:p-0 print:min-h-0 print:h-auto print:w-full print:max-w-full ${
-                  isSinglePageFit
-                    ? 'single-page-fit p-[5mm_8mm_4mm_8mm] text-[11.5px]'
-                    : 'p-[14mm_16mm_12mm_16mm] text-[13.5px]'
+                style={{
+                  fontSize: `${fontSize}px`,
+                  lineHeight: lineHeight,
+                  '--doc-font-size': `${fontSize}px`,
+                  '--doc-line-height': `${lineHeight}`,
+                  '--print-page-padding': printPadding,
+                } as React.CSSProperties}
+                className={`print-page w-[210mm] min-h-[297mm] bg-white text-black shadow-xl border border-slate-200 rounded-sm relative font-sarabun leading-relaxed selection:bg-blue-100 print:border-none print:shadow-none print:rounded-none print:m-0 print:p-0 ${paddingClass} ${
+                  isSinglePageFit ? 'single-page-fit max-h-[297mm]' : ''
                 }`}
               >
                 {/* Page Number Centered at Top */}
@@ -955,7 +1052,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
                 {/* ๓. ข้อมูลการขึ้นทะเบียน (สำหรับเจ้าหน้าที่) */}
                 <div className={isSinglePageFit ? 'mt-1.5' : 'mt-3.5'}>
-                  <div className={`gov-section-title font-bold text-slate-900 mb-0.5 ${isSinglePageFit ? 'text-[14px]' : 'text-[15.5px]'}`}>
+                  <div className={`font-bold text-slate-900 mb-0.5 ${isSinglePageFit ? 'text-[14px]' : 'text-[15.5px]'}`}>
                     {pageInfo.isFirstPage ? (
                       <>
                         {formatNum('3')}. ข้อมูลการขึ้นทะเบียน <span className="text-slate-600 font-normal text-xs">(สำหรับเจ้าหน้าที่)</span>
