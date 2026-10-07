@@ -244,50 +244,59 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
         isSpacious ? 'mt-5 pt-3 border-t border-slate-300' :
         'mt-3.5 pt-2 border-t border-slate-300'
       }`}>
-        <div className="w-1/3 text-[0.85em] text-slate-400 select-none">
+        <div className="w-1/4 text-[0.85em] text-slate-400 select-none pt-1">
           * รับรองข้อมูลว่าเป็นความจริงทุกประการ
         </div>
 
-        <div className={`w-2/3 flex flex-col items-end ${
-          isCompact ? 'space-y-1' : isSpacious ? 'space-y-4' : 'space-y-2.5'
+        {/* Signature Area shifted towards the left with pr-4 sm:pr-8 md:pr-10, staying on the right half */}
+        <div className={`w-3/4 flex flex-col items-end pr-4 sm:pr-8 md:pr-10 ${
+          isCompact ? 'space-y-1.5' : isSpacious ? 'space-y-4' : 'space-y-2.5'
         }`}>
-          {/* Owner Sign */}
-          <div className="w-72 text-center">
-            <div className="flex items-baseline justify-center">
-              <span>ลงชื่อ</span>
-              <span className="w-44 border-b border-dotted border-slate-700 mx-1.5 text-center font-medium inline-block min-h-[1.5em]">
+          {/* Owner Sign Block */}
+          <div className="w-[25.5em] max-w-full text-left">
+            <div className="flex items-baseline whitespace-nowrap">
+              <span className="shrink-0 font-medium">ลงชื่อ</span>
+              <span className="w-[12em] border-b border-dotted border-slate-700 mx-1.5 text-center font-medium inline-block min-h-[1.5em]">
                 {signatureMode === 'blank' ? (
                   <span className="inline-block w-full text-transparent select-none">&nbsp;</span>
                 ) : signatureMode === 'dots' ? (
-                  <span className="text-slate-400 select-none">................................................</span>
+                  <span className="text-slate-400 select-none">........................................</span>
                 ) : (
-                  renderFilledLine(formData.ownerSignatureName || ownerFullName, '................................................', 'w-full')
+                  renderFilledLine(formData.ownerSignatureName || ownerFullName, '........................................', 'w-full')
                 )}
               </span>
-              <span>เจ้าของสัตว์</span>
+              <span className="shrink-0 whitespace-nowrap">เจ้าของสัตว์</span>
             </div>
-            <div className="mt-0.5 text-slate-800 text-[0.88em]">
-              ( <span className={inkClass}>{signatureMode === 'dots' ? '..................................................' : (ownerFullName || '..................................................')}</span> )
+            {/* Parenthesis centered directly below the signature line */}
+            <div className="flex items-baseline whitespace-nowrap mt-0.5">
+              <span className="shrink-0 font-medium invisible select-none">ลงชื่อ</span>
+              <span className="w-[12em] mx-1.5 text-center text-slate-800 text-[0.88em] inline-block">
+                ( <span className={inkClass}>{signatureMode === 'dots' ? '..................................................' : (ownerFullName || '..................................................')}</span> )
+              </span>
             </div>
           </div>
 
-          {/* Officer Sign */}
-          <div className="w-72 text-center">
-            <div className="flex items-baseline justify-center">
-              <span>ลงชื่อ</span>
-              <span className="w-44 border-b border-dotted border-slate-700 mx-1.5 text-center font-medium inline-block min-h-[1.5em]">
+          {/* Officer Sign Block - 'ลงชื่อ' aligns perfectly with the row above */}
+          <div className="w-[25.5em] max-w-full text-left">
+            <div className="flex items-baseline whitespace-nowrap">
+              <span className="shrink-0 font-medium">ลงชื่อ</span>
+              <span className="w-[12em] border-b border-dotted border-slate-700 mx-1.5 text-center font-medium inline-block min-h-[1.5em]">
                 {signatureMode === 'blank' ? (
                   <span className="inline-block w-full text-transparent select-none">&nbsp;</span>
                 ) : signatureMode === 'dots' ? (
-                  <span className="text-slate-400 select-none">................................................</span>
+                  <span className="text-slate-400 select-none">........................................</span>
                 ) : (
-                  renderFilledLine(formData.officerSignatureName, '................................................', 'w-full')
+                  renderFilledLine(formData.officerSignatureName, '........................................', 'w-full')
                 )}
               </span>
-              <span>เจ้าหน้าที่ขึ้นทะเบียน</span>
+              <span className="shrink-0 whitespace-nowrap">เจ้าหน้าที่ขึ้นทะเบียน</span>
             </div>
-            <div className="mt-0.5 text-slate-800 text-[0.88em]">
-              ( <span className={inkClass}>{signatureMode === 'dots' ? '..................................................' : (formData.officerSignatureName || '..................................................')}</span> )
+            {/* Parenthesis centered directly below the signature line */}
+            <div className="flex items-baseline whitespace-nowrap mt-0.5">
+              <span className="shrink-0 font-medium invisible select-none">ลงชื่อ</span>
+              <span className="w-[12em] mx-1.5 text-center text-slate-800 text-[0.88em] inline-block">
+                ( <span className={inkClass}>{signatureMode === 'dots' ? '..................................................' : (formData.officerSignatureName || '..................................................')}</span> )
+              </span>
             </div>
           </div>
         </div>
@@ -308,11 +317,11 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
           แบบคำขอขึ้นทะเบียนสุนัข-แมว
         </div>
 
-        {/* Place and Date (Right aligned) */}
-        <div className={`flex justify-end ${
+        {/* Place and Date (Right aligned with matching right padding) */}
+        <div className={`flex justify-end pr-4 sm:pr-8 md:pr-10 ${
           isCompact ? 'mb-1 text-[0.95em]' : isSpacious ? 'mb-3.5 text-[1em]' : 'mb-2 text-[0.95em]'
         }`}>
-          <div className="w-72 space-y-0.5">
+          <div className="w-[24.5em] max-w-full space-y-0.5">
             <div className="flex items-baseline">
               <span className="font-medium">เขียนที่</span>
               <span className="flex-1 ml-1">
