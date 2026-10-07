@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PetRegistrationFormData, PetDetail } from '../types/form';
 import { toThaiNumber } from '../utils/thaiFormatter';
 import { exportRegistrationsToExcel, exportRegistrationsToCSV } from '../utils/exportUtils';
@@ -37,8 +37,9 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   const [selectedPetIndex, setSelectedPetIndex] = useState<number>(0);
   const [numeralType, setNumeralType] = useState<'arabic' | 'thai'>('arabic');
   const [inkColor, setInkColor] = useState<'blue' | 'black'>('blue');
-  const [signatureMode, setSignatureMode] = useState<'blank' | 'filled'>('blank');
+  const [signatureMode, setSignatureMode] = useState<'blank' | 'filled' | 'dots'>('blank');
   const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const [isPrinting, setIsPrinting] = useState<boolean>(false);
 
   // Convert numbers based on selected display preference
   const formatNum = (val: string | number | undefined | null): string => {
@@ -215,15 +216,15 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   };
 
   // Signature Block
-  const renderSignatureBlock = () => {
+  const renderSignatureBlock = (compact: boolean = false) => {
     const ownerFullName = `${formData.owner.prefix}${formData.owner.firstName} ${formData.owner.lastName}`.trim();
     return (
-      <div className="pt-4 flex justify-between items-start text-[14px] mt-6">
+      <div className={`flex justify-between items-start text-[13px] ${compact ? 'mt-2 pt-1 border-t border-slate-300' : 'mt-4 pt-2'}`}>
         <div className="w-1/3 text-xs text-slate-400 select-none">
           * รับรองข้อมูลว่าเป็นความจริงทุกประการ
         </div>
 
-        <div className="w-2/3 flex flex-col items-end space-y-6">
+        <div className={`w-2/3 flex flex-col items-end ${compact ? 'space-y-1.5' : 'space-y-4'}`}>
           {/* Owner Sign */}
           <div className="w-72 text-center">
             <div className="flex items-baseline justify-center">
@@ -231,14 +232,16 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
               <span className="w-44 border-b border-dotted border-slate-700 mx-1.5 text-center font-medium inline-block min-h-[1.5em]">
                 {signatureMode === 'blank' ? (
                   <span className="inline-block w-full text-transparent select-none">&nbsp;</span>
+                ) : signatureMode === 'dots' ? (
+                  <span className="text-slate-400 select-none">................................................</span>
                 ) : (
                   renderFilledLine(formData.ownerSignatureName || ownerFullName, '................................................', 'w-full')
                 )}
               </span>
               <span>เจ้าของสัตว์</span>
             </div>
-            <div className="mt-1 text-slate-800 text-xs">
-              ( <span className={inkClass}>{ownerFullName || '..................................................'}</span> )
+            <div className="mt-0.5 text-slate-800 text-xs">
+              ( <span className={inkClass}>{signatureMode === 'dots' ? '..................................................' : (ownerFullName || '..................................................')}</span> )
             </div>
           </div>
 
@@ -249,14 +252,16 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
               <span className="w-44 border-b border-dotted border-slate-700 mx-1.5 text-center font-medium inline-block min-h-[1.5em]">
                 {signatureMode === 'blank' ? (
                   <span className="inline-block w-full text-transparent select-none">&nbsp;</span>
+                ) : signatureMode === 'dots' ? (
+                  <span className="text-slate-400 select-none">................................................</span>
                 ) : (
                   renderFilledLine(formData.officerSignatureName, '................................................', 'w-full')
                 )}
               </span>
               <span>เจ้าหน้าที่ขึ้นทะเบียน</span>
             </div>
-            <div className="mt-1 text-slate-800 text-xs">
-              ( <span className={inkClass}>{formData.officerSignatureName || '..................................................'}</span> )
+            <div className="mt-0.5 text-slate-800 text-xs">
+              ( <span className={inkClass}>{signatureMode === 'dots' ? '..................................................' : (formData.officerSignatureName || '..................................................')}</span> )
             </div>
           </div>
         </div>
@@ -265,17 +270,17 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   };
 
   // Header of document (Section 1 and Section 2)
-  const renderHeaderAndOwnerSection = () => {
+  const renderHeaderAndOwnerSection = (compact: boolean = false) => {
     return (
       <>
         {/* Document Header */}
-        <div className="text-center font-bold text-[22px] tracking-wide mb-2 text-slate-900">
+        <div className={`text-center font-bold tracking-wide text-slate-900 ${compact ? 'text-[20px] mb-1' : 'text-[22px] mb-2'}`}>
           แบบคำขอขึ้นทะเบียนสุนัข-แมว
         </div>
 
         {/* Place and Date (Right aligned) */}
-        <div className="flex justify-end mb-3 text-[14px]">
-          <div className="w-72 space-y-1">
+        <div className={`flex justify-end text-[13.5px] ${compact ? 'mb-1' : 'mb-3'}`}>
+          <div className="w-72 space-y-0.5">
             <div className="flex items-baseline">
               <span className="font-medium">เขียนที่</span>
               <span className="flex-1 ml-1">
@@ -300,8 +305,8 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
         </div>
 
         {/* ๑. ประวัติเจ้าของ */}
-        <div className="mt-2">
-          <div className="font-bold text-[15.5px] text-slate-900 mb-1">
+        <div className={compact ? 'mt-0.5' : 'mt-2'}>
+          <div className={`font-bold text-slate-900 ${compact ? 'text-[14px] mb-0.5' : 'text-[15.5px] mb-1'}`}>
             {formatNum('1')}. ประวัติเจ้าของ
           </div>
 
@@ -317,12 +322,12 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
             <span className="text-[12px] text-slate-500 ml-2">(กรุณาเขียนตัวบรรจง)</span>
           </div>
 
-          <div className="flex items-center pl-4 mt-1">
+          <div className="flex items-center pl-4 mt-0.5">
             <span className="font-medium">เลขหมายประจำตัวประชาชน</span>
             {renderIdBoxes(formData.owner.citizenId)}
           </div>
 
-          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-1">
+          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-0.5">
             <span className="text-slate-800">(ที่อยู่ตามบัตรประจำตัวประชาชน)</span>
             <span className="font-medium ml-1">บ้านเลขที่</span>
             {renderFilledLine(formData.owner.idCardAddress.houseNo, '...................', 'min-w-[65px]')}
@@ -352,25 +357,25 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
         </div>
 
         {/* ๒. ข้อมูลด้านสัตว์เลี้ยง */}
-        <div className="mt-3">
-          <div className="font-bold text-[15.5px] text-slate-900 mb-0.5">
+        <div className={compact ? 'mt-1' : 'mt-3'}>
+          <div className={`font-bold text-slate-900 ${compact ? 'text-[14px] mb-0.5' : 'text-[15.5px] mb-0.5'}`}>
             {formatNum('2')}. ข้อมูลด้านสัตว์เลี้ยง
           </div>
-          <div className="text-slate-800 pl-4 text-[13.5px]">
+          <div className="text-slate-800 pl-4 text-[13px]">
             จำนวนสัตว์ที่ขอขึ้นทะเบียนสุนัข-แมว ดังนี้ <span className="text-slate-500">(โปรดกรอกรายละเอียดให้ครบถ้วน)</span>
           </div>
 
-          <div className="pl-8 mt-1 space-y-0.5">
+          <div className="pl-8 mt-0.5 space-y-0.5">
             <div className="flex items-baseline">
               <span className="w-12 font-medium">สุนัข</span>
               <span className="font-medium">เพศผู้ จำนวน</span>
-              <span className="w-20 text-center mx-1">
+              <span className="w-16 text-center mx-1">
                 {renderFilledLine(formData.petCounts.dogMale > 0 ? String(formData.petCounts.dogMale) : (formData.petCounts.dogMale === 0 ? '0' : ''), '................', 'w-full')}
               </span>
               <span className="mr-6">ตัว</span>
 
               <span className="font-medium">เพศเมีย จำนวน</span>
-              <span className="w-20 text-center mx-1">
+              <span className="w-16 text-center mx-1">
                 {renderFilledLine(formData.petCounts.dogFemale > 0 ? String(formData.petCounts.dogFemale) : (formData.petCounts.dogFemale === 0 ? '0' : ''), '...............', 'w-full')}
               </span>
               <span>ตัว</span>
@@ -379,20 +384,20 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
             <div className="flex items-baseline">
               <span className="w-12 font-medium">แมว</span>
               <span className="font-medium">เพศผู้ จำนวน</span>
-              <span className="w-20 text-center mx-1">
+              <span className="w-16 text-center mx-1">
                 {renderFilledLine(formData.petCounts.catMale > 0 ? String(formData.petCounts.catMale) : (formData.petCounts.catMale === 0 ? '0' : ''), '................', 'w-full')}
               </span>
               <span className="mr-6">ตัว</span>
 
               <span className="font-medium">เพศเมีย จำนวน</span>
-              <span className="w-20 text-center mx-1">
+              <span className="w-16 text-center mx-1">
                 {renderFilledLine(formData.petCounts.catFemale > 0 ? String(formData.petCounts.catFemale) : (formData.petCounts.catFemale === 0 ? '0' : ''), '...............', 'w-full')}
               </span>
               <span>ตัว</span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-1.5">
+          <div className="flex flex-wrap items-baseline gap-x-1 pl-4 mt-0.5">
             <span className="text-slate-800">(ที่อยู่ที่เลี้ยงสัตว์ปัจจุบัน)</span>
             <span className="font-medium ml-1">บ้านเลขที่</span>
             {renderFilledLine(formData.currentPetAddress.houseNo, '....................', 'min-w-[65px]')}
@@ -425,8 +430,30 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    setIsPrinting(true);
+    try {
+      window.focus();
+      setTimeout(() => {
+        window.print();
+        setIsPrinting(false);
+      }, 150);
+    } catch (err) {
+      console.error('Print trigger error:', err);
+      setIsPrinting(false);
+    }
   };
+
+  // Keyboard shortcut: Ctrl+P / Cmd+P to print
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+        e.preventDefault();
+        handlePrint();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const petsList = formData.pets || [];
   const totalPets = petsList.length;
@@ -451,8 +478,8 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
     startIndex: number;
   }> = [];
 
-  if (layoutMode === 'singlePage') {
-    // Mode 1: Single Page for selected pet
+  if (layoutMode === 'singlePage' || totalPets === 1) {
+    // Mode 1: Single Page for selected pet (when only 1 pet, always single page)
     const activePet = petsList[selectedPetIndex] || petsList[0];
     pages = [
       {
@@ -719,7 +746,7 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
                     ? 'bg-emerald-600 text-white font-bold shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 font-medium'
                 }`}
-                title="เว้นช่องว่างจุดไข่ปลาไว้สำหรับลงลายมือชื่อจริงด้วยปากกา (แบบราชการ)"
+                title="เว้นช่องว่างจุดไข่ปลาไว้สำหรับจรดปากกาเซ็นสด พร้อมพิมพ์ชื่อในวงเล็บ (มาตรฐานราชการ)"
               >
                 ✍️ เว้นช่องให้เซ็นสด
               </button>
@@ -730,9 +757,20 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
                     ? 'bg-blue-600 text-white font-bold shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 font-medium'
                 }`}
-                title="พิมพ์ชื่อผู้ยื่นลงบนช่องเซ็นชื่อ"
+                title="พิมพ์ชื่อผู้ยื่นลงบนช่องเซ็นชื่อโดยตรง"
               >
                 ⌨️ พิมพ์ชื่อในช่อง
+              </button>
+              <button
+                onClick={() => setSignatureMode('dots')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  signatureMode === 'dots'
+                    ? 'bg-purple-600 text-white font-bold shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 font-medium'
+                }`}
+                title="เว้นจุดไข่ปลาทั้งหมดสำหรับเขียนด้วยมือ"
+              >
+                📝 จุดไข่ปลาทั้งหมด
               </button>
             </div>
           </div>
@@ -796,10 +834,16 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
 
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-4 py-2 bg-slate-950 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
+              disabled={isPrinting}
+              className="flex items-center gap-1.5 px-4 py-2 bg-slate-950 hover:bg-slate-900 disabled:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
+              title="พิมพ์เอกสาร A4 หรือบันทึกเป็น PDF (หรือกด Ctrl+P)"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>พิมพ์ (Print / PDF)</span>
+              {isPrinting ? (
+                <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <Printer className="w-3.5 h-3.5" />
+              )}
+              <span>{isPrinting ? 'กำลังเตรียมพิมพ์...' : 'พิมพ์ (Print / PDF)'}</span>
             </button>
           </div>
         </div>
@@ -809,32 +853,37 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
       <div className="w-full flex flex-col items-center justify-center overflow-x-auto pb-12">
         <div
           style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center' }}
-          className="transition-transform duration-150 flex flex-col items-center gap-8"
+          className="print-zoom-container transition-transform duration-150 flex flex-col items-center gap-8"
         >
           {pages.map((pageInfo) => {
+            const isSinglePageFit = pages.length === 1 && (pageInfo.pets.length === 1 || totalPets === 1);
             return (
               <div
                 key={`print-page-${pageInfo.pageNumber}`}
-                className="print-page w-[210mm] min-h-[297mm] bg-white text-black p-[18mm_18mm_16mm_18mm] shadow-xl border border-slate-200 rounded-sm relative font-sarabun text-[14px] leading-relaxed selection:bg-blue-100 print:border-none print:shadow-none print:rounded-none print:m-0 print:p-[12mm_16mm_10mm_16mm]"
+                className={`print-page w-[210mm] min-h-[297mm] bg-white text-black shadow-xl border border-slate-200 rounded-sm relative font-sarabun leading-relaxed selection:bg-blue-100 print:border-none print:shadow-none print:rounded-none print:m-0 print:p-0 ${
+                  isSinglePageFit
+                    ? 'single-page-fit p-[8mm_13mm_6mm_13mm] text-[12.5px] max-h-[297mm]'
+                    : 'p-[14mm_16mm_12mm_16mm] text-[13.5px]'
+                }`}
               >
                 {/* Page Number Centered at Top */}
-                <div className="text-center font-sarabun text-sm mb-1 text-slate-700 font-semibold select-none">
+                <div className="text-center font-sarabun text-xs mb-1 text-slate-700 font-semibold select-none">
                   {formatNum(pageInfo.pageNumber)}
                 </div>
 
                 {/* Page 1 Header and Owner / Address Sections */}
-                {pageInfo.isFirstPage && renderHeaderAndOwnerSection()}
+                {pageInfo.isFirstPage && renderHeaderAndOwnerSection(isSinglePageFit)}
 
                 {/* ๓. ข้อมูลการขึ้นทะเบียน (สำหรับเจ้าหน้าที่) */}
-                <div className="mt-3.5">
-                  <div className="font-bold text-[15.5px] text-slate-900 mb-0.5">
+                <div className={isSinglePageFit ? 'mt-1.5' : 'mt-3.5'}>
+                  <div className={`font-bold text-slate-900 mb-0.5 ${isSinglePageFit ? 'text-[14px]' : 'text-[15.5px]'}`}>
                     {pageInfo.isFirstPage ? (
                       <>
-                        {formatNum('3')}. ข้อมูลการขึ้นทะเบียน <span className="text-slate-600 font-normal text-sm">(สำหรับเจ้าหน้าที่)</span>
+                        {formatNum('3')}. ข้อมูลการขึ้นทะเบียน <span className="text-slate-600 font-normal text-xs">(สำหรับเจ้าหน้าที่)</span>
                       </>
                     ) : (
                       <>
-                        {formatNum('3')}. ข้อมูลการขึ้นทะเบียน (ต่อ) <span className="text-slate-600 font-normal text-sm">(สำหรับเจ้าหน้าที่)</span>
+                        {formatNum('3')}. ข้อมูลการขึ้นทะเบียน (ต่อ) <span className="text-slate-600 font-normal text-xs">(สำหรับเจ้าหน้าที่)</span>
                       </>
                     )}
                   </div>
@@ -842,12 +891,12 @@ export const OfficialDocumentView: React.FC<OfficialDocumentViewProps> = ({
                   {/* Render pets for this page */}
                   {pageInfo.pets.map((pet, petIdx) => {
                     const actualPetIndex = pageInfo.startIndex + petIdx;
-                    return renderPetSection(pet, actualPetIndex, false);
+                    return renderPetSection(pet, actualPetIndex, isSinglePageFit);
                   })}
                 </div>
 
                 {/* Render Signature Block if this is the last page */}
-                {pageInfo.isLastPage && renderSignatureBlock()}
+                {pageInfo.isLastPage && renderSignatureBlock(isSinglePageFit)}
               </div>
             );
           })}

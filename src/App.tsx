@@ -193,9 +193,19 @@ export default function App() {
   const handlePrintRecord = (record: PetRegistrationFormData) => {
     setFormData(record);
     setActiveTab('document');
+    setSaveToast({
+      message: 'กำลังเปิดหน้าต่างพิมพ์เอกสาร A4 (หรือกดปุ่ม Ctrl+P)',
+      type: 'success',
+    });
     setTimeout(() => {
-      window.print();
-    }, 400);
+      try {
+        window.focus();
+        window.print();
+      } catch (e) {
+        console.error('Print trigger failed:', e);
+      }
+      setSaveToast(null);
+    }, 300);
   };
 
   // 1. User requests deletion (Marks record as pending_deletion for admin approval)
@@ -330,11 +340,26 @@ export default function App() {
   const handlePrint = () => {
     if (activeTab !== 'document') {
       setActiveTab('document');
+      setSaveToast({
+        message: 'กำลังเปิดหน้าต่างพิมพ์เอกสาร A4 (หรือกดปุ่ม Ctrl+P)',
+        type: 'success',
+      });
       setTimeout(() => {
-        window.print();
-      }, 400);
+        try {
+          window.focus();
+          window.print();
+        } catch (e) {
+          console.error('Print trigger failed:', e);
+        }
+        setSaveToast(null);
+      }, 300);
     } else {
-      window.print();
+      try {
+        window.focus();
+        window.print();
+      } catch (e) {
+        console.error('Print trigger failed:', e);
+      }
     }
   };
 
@@ -442,6 +467,7 @@ export default function App() {
             onChange={setFormData}
             onSave={handleSave}
             onPreviewA4={() => setActiveTab('document')}
+            onPrint={handlePrint}
             onReset={handleResetForm}
             onLoadSample={handleLoadSample}
             isSaving={isSaving}

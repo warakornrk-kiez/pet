@@ -18,7 +18,8 @@ import {
   Home,
   Check,
   Dices,
-  RotateCcw
+  RotateCcw,
+  Printer
 } from 'lucide-react';
 
 const PET_NAMES_DOG_MALE = [
@@ -50,6 +51,7 @@ interface FormSectionProps {
   onChange: (data: PetRegistrationFormData) => void;
   onSave: () => void;
   onPreviewA4: () => void;
+  onPrint?: () => void;
   onReset: () => void;
   onLoadSample: () => void;
   isSaving?: boolean;
@@ -65,6 +67,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
   onChange,
   onSave,
   onPreviewA4,
+  onPrint,
   onReset,
   onLoadSample,
   isSaving = false,
@@ -1300,11 +1303,23 @@ export const FormSection: React.FC<FormSectionProps> = ({
 
           <button
             onClick={onPreviewA4}
-            className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition active:scale-95"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
+            title="ดูตัวอย่างเอกสารทางการ (A4)"
           >
             <FileText className="w-4 h-4" />
-            ดูเอกสารทางการ (A4)
+            <span>ดูเอกสาร A4</span>
           </button>
+
+          {onPrint && (
+            <button
+              onClick={onPrint}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-950 hover:bg-slate-900 text-white rounded-lg text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
+              title="พิมพ์เอกสาร A4 หรือบันทึก PDF ทันที"
+            >
+              <Printer className="w-4 h-4" />
+              <span>พิมพ์ A4</span>
+            </button>
+          )}
         </div>
       </div>
     </div>
